@@ -1,0 +1,57 @@
+cmake_minimum_required(VERSION 3.20)
+project(bldc_drive LANGUAGES C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+option(BLDC_SANITIZE "Build with address and undefined behaviour sanitizers" OFF)
+option(BLDC_WERROR "Treat compiler warnings as errors" ON)
+
+if(BLDC_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer
+                      -fno-sanitize-recover=all)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+add_library(bldc_warnings INTERFACE)
+target_compile_options(bldc_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow)
+if(BLDC_WERROR)
+  target_compile_options(bldc_warnings INTERFACE -Werror)
+endif()
+
+# The firmware proper. Day 1 has headers only, so this is an interface target.
+add_library(bldc_firmware INTERFACE)
+target_include_directories(bldc_firmware INTERFACE firmware)
+target_link_libraries(bldc_firmware INTERFACE bldc_warnings)
+
+# The simulator implements hal.h over a plant model.
+add_library(bldc_sim STATIC sim/hal_sim.c)
+target_include_directories(bldc_sim PUBLIC sim)
+target_link_libraries(bldc_sim PUBLIC bldc_firmware m)
+
+enable_testing()
+
+add_executable(bldc_tests tests/test_main.c)
+target_link_libraries(bldc_tests PRIVATE bldc_sim bldc_warnings)
+
+# One ctest entry per test, so a failure names the test.
+set(BLDC_TESTS
+  pwm_zero_average_gives_no_current
+  duty_vector_drives_phase_current
+  electrical_time_constant
+  millis_tracks_time
+  bus_voltage_from_params
+)
+foreach(test_name IN LISTS BLDC_TESTS)
+  add_test(NAME ${test_name} COMMAND bldc_tests ${test_name})
+endforeach()
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME params_header_in_sync
+           COMMAND ${Python3_EXECUTABLE}
+                   ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_params.py --check)
+else()
+  message(WARNING "python3 not found, the params_header_in_sync test is not registered")
+endif()
