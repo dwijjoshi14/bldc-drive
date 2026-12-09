@@ -1,0 +1,67 @@
+{
+  "schema": "bldc-params/1",
+  "motor": "42BLF03 class, 24 V, 8 poles, halls",
+  "note": "No part is bought yet. Every ASSUMED value is replaced by a datasheet value before day 3, and the source field is updated at the same time.",
+  "parameters": {
+    "BUS_NOMINAL_V": {
+      "value": 19.5,
+      "unit": "V",
+      "source": "laptop brick nameplate, 19.5 V 6.5 A"
+    },
+    "BUS_MAX_V": {
+      "value": 22.2,
+      "unit": "V",
+      "source": "ASSUMED, 4S LiPo at full charge"
+    },
+    "POLE_PAIRS": {
+      "value": 4,
+      "unit": "pole pairs",
+      "source": "ASSUMED, 42BLF03 class is 8 poles"
+    },
+    "PHASE_R_OHM": {
+      "value": 0.35,
+      "unit": "ohm",
+      "source": "ASSUMED"
+    },
+    "PHASE_L_H": {
+      "value": 0.00035,
+      "unit": "H",
+      "source": "ASSUMED"
+    },
+    "KT_NM_PER_A": {
+      "value": 0.043,
+      "unit": "N m / A",
+      "source": "ASSUMED, equal to KE in SI units"
+    },
+    "KE_V_S_PER_RAD": {
+      "value": 0.043,
+      "unit": "V s / rad",
+      "source": "ASSUMED, equal to KT in SI units"
+    },
+    "INERTIA_KG_M2": {
+      "value": 1.2e-05,
+      "unit": "kg m^2",
+      "source": "ASSUMED, rotor plus a small coupling"
+    },
+    "VISCOUS_NM_S": {
+      "value": 1e-05,
+      "unit": "N m s / rad",
+      "source": "ASSUMED"
+    },
+    "CURRENT_LIMIT_A": {
+      "value": 5.0,
+      "unit": "A",
+      "source": "ASSUMED, board is 40 A peak, motor rated about 4 A"
+    },
+    "DEAD_TIME_NS": {
+      "value": 500,
+      "unit": "ns",
+      "source": "ASSUMED, L6387 needs more than 200 ns"
+    },
+    "PWM_HZ": {
+      "value": 20000,
+      "unit": "Hz",
+      "source": "plan, 20 kHz current loop"
+    }
+  }
+}
