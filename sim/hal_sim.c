@@ -1,12 +1,19 @@
 /*
  * The simulator implements hal.h over a plant model.
  *
- * Day 1: the switching stage is an average voltage source. The three duties
- * give three phase voltages relative to the floating neutral. There is no
- * dead time and no PWM ripple yet.
+ * Day 1: the switching stage was an average voltage source.
+ * Day 2: each leg can switch inside the period, the gate driver has dead time,
+ * and the ADC latches the phase currents at a chosen instant.
  *
- * Plant step: 1 us, forward Euler. L/R is 1 ms, so the step is 1000 times
- * smaller than the fastest electrical pole.
+ * Plant step: 0.1 us, forward Euler, ten steps per microsecond. L/R is 1 ms, so
+ * the step is 10000 times smaller than the fastest electrical pole. A 0.1 us
+ * step over a 50 us period puts each duty on a 0.2 percent grid. The board
+ * resolves a duty to about 0.05 percent, so the model is coarser than the
+ * target, and that grid sets a floor on the distortion this model can show.
+ *
+ * In switching mode the leg states are centre aligned: each leg is on for
+ * duty * T centred on the middle of the period. The phase voltage is the leg
+ * state minus the mean of the three, which is the floating neutral.
  *
  * The model is a model. Agreement between this plant and a test that uses the
  * same equations is a regression guard, not a validation.
@@ -19,29 +26,93 @@
 #include "hal.h"
 #include "hal_sim.h"
 #include "params.h"
+#include "svm.h"
 
 #define TWO_PI_F 6.28318530717958647692f
 #define TWO_PI_OVER_3_F 2.09439510239319549231f
 
-static const float STEP_S = 1e-6f;
+/* Ten plant steps per microsecond. */
+#define SUBSTEPS 10u
+
+static const float STEP_S = 1e-6f / (float)SUBSTEPS;
 static const float AMBIENT_C = 25.0f;
+static const uint32_t PERIOD_US = 1000000u / (uint32_t)PWM_HZ;
+#define SUB_PER_PERIOD (SUBSTEPS * PERIOD_US)
 
 static sim_state_t g;
 static bool g_rotor_locked = false;
 static float g_load_nm = 0.0f;
+static sim_modulation_t g_modulation = SIM_AVERAGE;
+static sim_sample_point_t g_sample_point = SIM_SAMPLE_NONE;
+static uint32_t g_dead_time_ns = 0u;
+static uint32_t g_substep = 0u;
+static float g_sampled[3] = {0.0f, 0.0f, 0.0f};
 
 /* ---------------------------------------------------------------- plant -- */
 
+static uint32_t substep_in_period(void)
+{
+    return g_substep % SUB_PER_PERIOD;
+}
+
+/* One leg, centre aligned: on for duty * T, centred on the middle of the
+ * period. duty 1 is on for the whole period, duty 0 for none of it. */
+static float leg_state(float duty, uint32_t in_period)
+{
+    const float half = 0.5f * (float)PERIOD_US;
+    const float t_us = ((float)in_period + 0.5f) / (float)SUBSTEPS;
+    const float width = 0.5f * duty * (float)PERIOD_US;
+    return (fabsf(t_us - half) < width) ? 1.0f : 0.0f;
+}
+
 static void plant_step(void)
 {
+    const uint32_t in_period = substep_in_period();
+
     /*
-     * Average voltage per phase, against a floating neutral.
-     * The neutral sits at the mean duty, so phase c follows from a and b and
-     * is not computed here.
+     * Applied phase voltage against the floating neutral. With average
+     * modulation this is the duty minus the mean duty. With switching it is
+     * the leg state minus the mean leg state.
      */
-    const float d_mean = (g.duty_a + g.duty_b + g.duty_c) / 3.0f;
-    const float va = g.vbus * (g.duty_a - d_mean);
-    const float vb = g.vbus * (g.duty_b - d_mean);
+    float va;
+    float vb;
+    float vc;
+
+    if (g_modulation == SIM_SWITCHING) {
+        const float sa = leg_state(g.duty_a, in_period);
+        const float sb = leg_state(g.duty_b, in_period);
+        const float sc = leg_state(g.duty_c, in_period);
+        const float s_mean = (sa + sb + sc) / 3.0f;
+        va = g.vbus * (sa - s_mean);
+        vb = g.vbus * (sb - s_mean);
+        vc = g.vbus * (sc - s_mean);
+    } else {
+        const float d_mean = (g.duty_a + g.duty_b + g.duty_c) / 3.0f;
+        va = g.vbus * (g.duty_a - d_mean);
+        vb = g.vbus * (g.duty_b - d_mean);
+        vc = g.vbus * (g.duty_c - d_mean);
+    }
+
+    if (g_dead_time_ns > 0u) {
+        const float currents[3] = {g.ia, g.ib, g.ic};
+        float dv[3];
+        svm_dead_time_volts(currents, g.vbus, g_dead_time_ns, (uint32_t)PWM_HZ,
+                            dv);
+        va += dv[0];
+        vb += dv[1];
+        vc += dv[2];
+        g.dead_time_v_a = dv[0];
+        g.dead_time_v_b = dv[1];
+        g.dead_time_v_c = dv[2];
+    } else {
+        g.dead_time_v_a = 0.0f;
+        g.dead_time_v_b = 0.0f;
+        g.dead_time_v_c = 0.0f;
+    }
+
+    g.v_a = va;
+    g.v_b = vb;
+    g.v_c = vc;
 
     const float sa = sinf(g.theta_elec);
     const float sb = sinf(g.theta_elec - TWO_PI_OVER_3_F);
@@ -52,7 +123,7 @@ static void plant_step(void)
     const float eb = emf_peak * sb;
     /* The third back emf is not needed: ic is not independent. */
 
-    /* Forward Euler on di/dt = (v - e - R i) / L, one microsecond. */
+    /* Forward Euler on di/dt = (v - e - R i) / L, one tenth of a microsecond. */
     const float ia = g.ia + STEP_S * (va - ea - PHASE_R_OHM * g.ia) / PHASE_L_H;
     const float ib = g.ib + STEP_S * (vb - eb - PHASE_R_OHM * g.ib) / PHASE_L_H;
     /* The neutral is isolated, so the third current is not independent. */
@@ -68,7 +139,8 @@ static void plant_step(void)
     if (g_rotor_locked) {
         omega = 0.0f;
     } else {
-        const float alpha = (torque - VISCOUS_NM_S * omega - g_load_nm) / INERTIA_KG_M2;
+        const float alpha =
+            (torque - VISCOUS_NM_S * omega - g_load_nm) / INERTIA_KG_M2;
         omega += STEP_S * alpha;
     }
     g.omega_mech = omega;
@@ -79,6 +151,20 @@ static void plant_step(void)
         theta += TWO_PI_F;
     }
     g.theta_elec = theta;
+
+    g_substep++;
+    g.time_us = g_substep / SUBSTEPS;
+
+    /* The ADC latch. The centre of the window is half a period in. */
+    const uint32_t now = substep_in_period();
+    const bool at_centre =
+        (g_sample_point == SIM_SAMPLE_CENTRE) && (now == SUB_PER_PERIOD / 2u);
+    const bool at_edge = (g_sample_point == SIM_SAMPLE_EDGE) && (now == 0u);
+    if (at_centre || at_edge) {
+        g_sampled[0] = g.ia;
+        g_sampled[1] = g.ib;
+        g_sampled[2] = g.ic;
+    }
 }
 
 /* ------------------------------------------------------------------- hal -- */
@@ -97,14 +183,17 @@ void hal_pwm_set(float duty_a, float duty_b, float duty_c)
 
 void hal_read_currents(float *ia, float *ib, float *ic)
 {
+    /* With a sample point set, the ADC reports the latched value. */
+    const float *src = (g_sample_point == SIM_SAMPLE_NONE) ? &g.ia : g_sampled;
+
     if (ia != NULL) {
-        *ia = g.ia;
+        *ia = src[0];
     }
     if (ib != NULL) {
-        *ib = g.ib;
+        *ib = src[1];
     }
     if (ic != NULL) {
-        *ic = g.ic;
+        *ic = src[2];
     }
 }
 
@@ -120,7 +209,7 @@ float hal_read_angle(void)
 
 float hal_read_temp(void)
 {
-    /* The NTC sits on the board and is fixed at ambient on day 1. */
+    /* The NTC sits on the board and is fixed at ambient in the model. */
     return AMBIENT_C;
 }
 
@@ -142,16 +231,28 @@ void sim_reset(void)
     g.duty_a = 0.0f;
     g.duty_b = 0.0f;
     g.duty_c = 0.0f;
+    g.v_a = 0.0f;
+    g.v_b = 0.0f;
+    g.v_c = 0.0f;
+    g.dead_time_v_a = 0.0f;
+    g.dead_time_v_b = 0.0f;
+    g.dead_time_v_c = 0.0f;
     g.time_us = 0u;
+    g_substep = 0u;
     g_rotor_locked = false;
     g_load_nm = 0.0f;
+    g_modulation = SIM_AVERAGE;
+    g_sample_point = SIM_SAMPLE_NONE;
+    g_dead_time_ns = 0u;
+    g_sampled[0] = 0.0f;
+    g_sampled[1] = 0.0f;
+    g_sampled[2] = 0.0f;
 }
 
 void sim_advance_us(uint32_t us)
 {
-    for (uint32_t i = 0u; i < us; i++) {
+    for (uint32_t i = 0u; i < us * SUBSTEPS; i++) {
         plant_step();
-        g.time_us += 1u;
     }
 }
 
@@ -163,6 +264,24 @@ void sim_lock_rotor(bool locked)
 void sim_set_load_nm(float torque)
 {
     g_load_nm = torque;
+}
+
+void sim_set_modulation(sim_modulation_t mode)
+{
+    g_modulation = mode;
+}
+
+void sim_set_dead_time_ns(uint32_t ns)
+{
+    g_dead_time_ns = ns;
+}
+
+void sim_set_sample_point(sim_sample_point_t point)
+{
+    g_sample_point = point;
+    g_sampled[0] = 0.0f;
+    g_sampled[1] = 0.0f;
+    g_sampled[2] = 0.0f;
 }
 
 sim_state_t sim_get_state(void)
