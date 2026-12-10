@@ -8,12 +8,41 @@ before the plant exists: that run is red on purpose, and
 | Day | Work | State |
 | --- | --- | --- |
 | 1 | skeleton, hal contract, parameter file, plant, first red test | done |
-| 2 | space vector modulation, dead time, sampling instant | not started |
+| 2 | space vector modulation, dead time, sampling instant | done |
 | 3 | current loop, three shunt reconstruction, hall angle | not started |
 | 4 | speed and position loops, `tools/tune.py` | not started |
 | 5 | protection: overcurrent, overvoltage, undervoltage, overtemperature, stall | not started |
 | 6 | telemetry, recorder, replay | not started |
 | 7 | bring up document, results, package, tag `v1.0.0-software` | not started |
+
+## Day 2, what this day does
+
+- `firmware/svm.c` turns a voltage vector into three duties, with the min-max
+  offset that lifts the linear limit to `vbus / sqrt(3)`, and turns the duties
+  back into volt-seconds. Past the limit the vector is scaled down and a flag is
+  set, so a caller cannot ask for more than the bus can make.
+- The plant can switch its legs. Each leg is on for `duty * T`, centred on the
+  middle of the period, and the phase voltage is the leg state minus the mean of
+  the three. Without that there is no ripple to sample.
+- Dead time is one function, `svm_dead_time_volts`. The plant uses it today and
+  the compensation in the current loop uses it next. It is signed by the phase
+  current and its common part is removed, because the floating neutral takes
+  that part and only the line to line error reaches the phases.
+- The ADC latch sits at the centre or at the edge of the period.
+  `hal_read_currents` returns the latched value when a latch is set, so the
+  firmware cannot tell the difference between the board and the model.
+- Seven new tests, plus a red proof: remove dead time, or remove the latch, and
+  the day 2 measurements fail.
+
+## Cut or assumed on day 2
+
+- The plant step went from 1 us to 0.1 us, so a period can hold switching
+  detail. A 50 us period then has a 0.2 percent duty grid. The board does better.
+- Dead time is a voltage error, not a diode model. No forward drop, no reverse
+  recovery, no asymmetry between the high and the low side.
+- THD stops at harmonic 40, because one cycle holds 200 samples. The 20 kHz
+  ripple is outside the band, so THD cannot see it.
+- No current loop yet, so no number for dead time compensation. That is day 3.
 
 ## Day 1, what this day does
 
