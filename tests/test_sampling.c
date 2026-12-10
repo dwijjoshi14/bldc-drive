@@ -103,6 +103,7 @@ int sampling_point_error_and_thd(void)
     static float centre[MEAS_N];
     static float edge[MEAS_N];
     static float dead[MEAS_N];
+    static float trace[MEAS_N];
 
     const uint32_t start = MEAS_N - MEAS_PER_CYCLE;
     const uint32_t period_us = 1000000u / (uint32_t)PWM_HZ;
@@ -118,18 +119,13 @@ int sampling_point_error_and_thd(void)
     run_sine(SIM_SWITCHING, SIM_SAMPLE_CENTRE, DEAD_TIME_NS, dead);
 
     /*
-     * The ripple itself, so the current error has a cause next to it. Half the
-     * linear limit on beta, rotor held, one period after the current settles.
+     * The ripple itself, so the current error has a cause next to it. This is
+     * the same 1 V vector, read every microsecond over one period at the peak
+     * of the fundamental, so the number sets against the 2.419 A beside it. The
+     * last command of run_sine is 1 V on alpha at theta 0, and theta moves 1.8
+     * degrees in a period.
      */
-    sim_reset();
-    sim_lock_rotor(true);
-    sim_set_modulation(SIM_SWITCHING);
-    float half_duty[3];
-    bool half_clipped = false;
-    svm_duties(0.0f, 0.5f * svm_linear_limit(BUS_NOMINAL_V), BUS_NOMINAL_V,
-               half_duty, &half_clipped);
-    hal_pwm_set(half_duty[0], half_duty[1], half_duty[2]);
-    sim_advance_us(200u * period_us);
+    run_sine(SIM_SWITCHING, SIM_SAMPLE_NONE, 0u, trace);
     float lo = 1e9f;
     float hi = -1e9f;
     for (uint32_t k = 0u; k < period_us; k++) {
@@ -161,7 +157,7 @@ int sampling_point_error_and_thd(void)
            (double)MEAS_AMP_V, (double)MEAS_HZ, (unsigned)MEAS_PER_CYCLE);
     printf("phase a fundamental %.3f A peak\n",
            (double)bin_amplitude(ref, start, MEAS_PER_CYCLE, 1u));
-    printf("phase a ripple at half the limit: %.3f A peak to peak, "
+    printf("phase a ripple at the peak of the vector: %.3f A peak to peak, "
            "mean %.3f A\n",
            (double)(hi - lo), (double)(0.5f * (hi + lo)));
     printf("current error, no dead time: centre %.4f A, edge %.4f A\n",
@@ -183,7 +179,6 @@ int sampling_point_error_and_thd(void)
      * Dead time, by contrast, is far larger than the sampling difference.
      */
     CHECK(hi - lo > 0.01f);
-    CHECK(!half_clipped);
     CHECK(e_centre <= 1.05f * e_edge);
     CHECK(e_dead > 10.0f * e_centre);
     CHECK(thd_percent(dead) > thd_percent(centre));
