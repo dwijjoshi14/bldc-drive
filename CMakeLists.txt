@@ -20,10 +20,10 @@ if(BLDC_WERROR)
   target_compile_options(bldc_warnings INTERFACE -Werror)
 endif()
 
-# The firmware proper. Day 1 has headers only, so this is an interface target.
-add_library(bldc_firmware INTERFACE)
-target_include_directories(bldc_firmware INTERFACE firmware)
-target_link_libraries(bldc_firmware INTERFACE bldc_warnings)
+# The firmware proper: the modulator, and later the loops. No hardware calls.
+add_library(bldc_firmware STATIC firmware/svm.c)
+target_include_directories(bldc_firmware PUBLIC firmware)
+target_link_libraries(bldc_firmware PUBLIC bldc_warnings m)
 
 # The simulator implements hal.h over a plant model.
 add_library(bldc_sim STATIC sim/hal_sim.c)
