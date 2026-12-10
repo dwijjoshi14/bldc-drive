@@ -32,7 +32,12 @@ target_link_libraries(bldc_sim PUBLIC bldc_firmware m)
 
 enable_testing()
 
-add_executable(bldc_tests tests/test_main.c)
+add_executable(bldc_tests
+  tests/test_main.c
+  tests/test_plant.c
+  tests/test_svm.c
+  tests/test_sampling.c
+)
 target_link_libraries(bldc_tests PRIVATE bldc_sim bldc_warnings)
 
 # One ctest entry per test, so a failure names the test.
@@ -42,6 +47,13 @@ set(BLDC_TESTS
   electrical_time_constant
   millis_tracks_time
   bus_voltage_from_params
+  svm_zero_vector_is_mid_duty
+  svm_round_trip_volt_seconds
+  svm_linear_limit_and_clip
+  svm_duties_reach_the_plant
+  dead_time_volts_signed_by_current
+  dead_time_moves_line_voltage
+  sampling_point_error_and_thd
 )
 foreach(test_name IN LISTS BLDC_TESTS)
   add_test(NAME ${test_name} COMMAND bldc_tests ${test_name})
