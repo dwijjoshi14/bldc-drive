@@ -25,7 +25,8 @@ for src in "$ROOT"/firmware/*.c; do
   obj="$OUT/$(basename "${src%.c}").o"
   "$CC" -std=c11 -mcpu=cortex-m4 -mthumb -O2 -ffunction-sections -fdata-sections \
         -I"$ROOT/firmware" -c "$src" -o "$obj"
-  bytes=$("$SIZE" -A "$obj" | awk '$1 == ".text" { print $2 }')
+  # One section per function, because of -ffunction-sections, so add them up.
+  bytes=$("$SIZE" -A "$obj" | awk '$1 ~ /^\.text/ { sum += $2 } END { print sum + 0 }')
   total=$((total + ${bytes:-0}))
   count=$((count + 1))
   printf '  %-28s %6s bytes of .text\n' "$(basename "$src")" "${bytes:-0}"

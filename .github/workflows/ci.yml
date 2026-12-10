@@ -30,6 +30,8 @@ jobs:
       - name: install arm toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi
+          # libnewlib carries the C headers and the math library for the target.
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi \
+            binutils-arm-none-eabi libnewlib-arm-none-eabi
       - name: size
         run: bash tools/firmware_size.sh
