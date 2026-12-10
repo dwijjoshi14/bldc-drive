@@ -76,8 +76,10 @@ generated from it, and the `params_header_in_sync` test fails if the header is
 stale. The firmware and the plant read the same header, so they cannot disagree
 about a constant.
 
-The firmware size job in CI needs `arm-none-eabi-gcc`. Day 2 adds the first
-firmware C file, `firmware/svm.c`, so the job no longer reports zero bytes.
+The firmware size job needs `arm-none-eabi-gcc` and `libnewlib-arm-none-eabi`,
+which carries the target C headers. It builds for cortex-m4 at -O2 and adds up
+the per-function `.text` sections. `firmware/svm.c` is 748 bytes of a 32768 byte
+budget.
 
 ## Limits, stated on purpose
 

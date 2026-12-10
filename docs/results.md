@@ -87,6 +87,14 @@ board and sets a floor on the distortion this model can show.
 | THD, harmonics 2 to 40, centre and edge | 0.25 percent each | - | the 20 kHz ripple is harmonic 200, outside the band |
 | THD with 500 ns of dead time | 2.68 percent | - | 11 times the run without |
 
+Firmware size, same date, from `bash tools/firmware_size.sh` with
+arm-none-eabi-gcc 13.3.1 for cortex-m4 at -O2: `firmware/svm.c` is 748 bytes of
+`.text` against a 32768 byte budget. Day 1 reported zero for two reasons: there
+was no C file, and the script read only a plain `.text` section, which
+`-ffunction-sections` does not make. The script now adds the per-function
+sections. The CI job also needed `libnewlib-arm-none-eabi`: without the target C
+headers the compiler stops at `stdbool.h`.
+
 ### What day 2 shows, and what it does not
 
 - The sampling instant is not the main error term in this motor at this current.

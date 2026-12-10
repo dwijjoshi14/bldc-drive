@@ -33,6 +33,10 @@ before the plant exists: that run is red on purpose, and
   firmware cannot tell the difference between the board and the model.
 - Seven new tests, plus a red proof: remove dead time, or remove the latch, and
   the day 2 measurements fail.
+- The size job compiles firmware source for the first time, and that showed two
+  faults from day 1. The workflow installed the ARM compiler without the target
+  C headers, and the script read a `.text` section that `-ffunction-sections`
+  never makes. Both are fixed, and `firmware/svm.c` measures 748 bytes.
 
 ## Cut or assumed on day 2
 
