@@ -4,8 +4,8 @@
  * Run all:      ./bldc_tests
  * Run one:      ./bldc_tests svm_round_trip_volt_seconds
  *
- * The tests live in test_plant.c, test_svm.c and test_sampling.c. This file
- * holds the list and the runner.
+ * The tests live in test_plant.c, test_svm.c, test_sampling.c, test_loop.c,
+ * test_shunt.c and test_hall.c. This file holds the list and the runner.
  */
 #include <stddef.h>
 #include <stdio.h>
@@ -26,6 +26,18 @@ static const test_case TESTS[] = {
     {"dead_time_volts_signed_by_current", dead_time_volts_signed_by_current},
     {"dead_time_moves_line_voltage", dead_time_moves_line_voltage},
     {"sampling_point_error_and_thd", sampling_point_error_and_thd},
+    {"shunt_window_limits_top_duty", shunt_window_limits_top_duty},
+    {"shunt_third_phase_from_the_sum", shunt_third_phase_from_the_sum},
+    {"shunt_holds_when_two_legs_are_high", shunt_holds_when_two_legs_are_high},
+    {"current_loop_tracks_a_step", current_loop_tracks_a_step},
+    {"current_loop_holds_the_voltage_limit",
+     current_loop_holds_the_voltage_limit},
+    {"dead_time_compensation_cuts_current_error",
+     dead_time_compensation_cuts_current_error},
+    {"loop_runs_on_reconstructed_shunts", loop_runs_on_reconstructed_shunts},
+    {"hall_angle_quantised_to_a_sector", hall_angle_quantised_to_a_sector},
+    {"hall_offset_aligns_the_mean", hall_offset_aligns_the_mean},
+    {"hall_rejects_an_impossible_state", hall_rejects_an_impossible_state},
 };
 
 static const size_t TEST_COUNT = sizeof(TESTS) / sizeof(TESTS[0]);

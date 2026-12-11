@@ -20,8 +20,13 @@ if(BLDC_WERROR)
   target_compile_options(bldc_warnings INTERFACE -Werror)
 endif()
 
-# The firmware proper: the modulator, and later the loops. No hardware calls.
-add_library(bldc_firmware STATIC firmware/svm.c)
+# The firmware proper: the modulator and the loops. No hardware calls.
+add_library(bldc_firmware STATIC
+  firmware/svm.c
+  firmware/shunt.c
+  firmware/current_loop.c
+  firmware/hall.c
+)
 target_include_directories(bldc_firmware PUBLIC firmware)
 target_link_libraries(bldc_firmware PUBLIC bldc_warnings m)
 
@@ -37,6 +42,9 @@ add_executable(bldc_tests
   tests/test_plant.c
   tests/test_svm.c
   tests/test_sampling.c
+  tests/test_loop.c
+  tests/test_shunt.c
+  tests/test_hall.c
 )
 target_link_libraries(bldc_tests PRIVATE bldc_sim bldc_warnings)
 
@@ -54,6 +62,16 @@ set(BLDC_TESTS
   dead_time_volts_signed_by_current
   dead_time_moves_line_voltage
   sampling_point_error_and_thd
+  shunt_window_limits_top_duty
+  shunt_third_phase_from_the_sum
+  shunt_holds_when_two_legs_are_high
+  current_loop_tracks_a_step
+  current_loop_holds_the_voltage_limit
+  dead_time_compensation_cuts_current_error
+  loop_runs_on_reconstructed_shunts
+  hall_angle_quantised_to_a_sector
+  hall_offset_aligns_the_mean
+  hall_rejects_an_impossible_state
 )
 foreach(test_name IN LISTS BLDC_TESTS)
   add_test(NAME ${test_name} COMMAND bldc_tests ${test_name})

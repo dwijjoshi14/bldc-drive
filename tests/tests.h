@@ -59,4 +59,20 @@ int dead_time_moves_line_voltage(void);
 /* tests/test_sampling.c */
 int sampling_point_error_and_thd(void);
 
+/* tests/test_loop.c */
+int current_loop_tracks_a_step(void);
+int current_loop_holds_the_voltage_limit(void);
+int dead_time_compensation_cuts_current_error(void);
+int loop_runs_on_reconstructed_shunts(void);
+
+/* tests/test_shunt.c */
+int shunt_window_limits_top_duty(void);
+int shunt_third_phase_from_the_sum(void);
+int shunt_holds_when_two_legs_are_high(void);
+
+/* tests/test_hall.c */
+int hall_angle_quantised_to_a_sector(void);
+int hall_offset_aligns_the_mean(void);
+int hall_rejects_an_impossible_state(void);
+
 #endif /* BLDC_TESTS_H */
