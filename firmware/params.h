@@ -37,6 +37,15 @@
 /* A. Source: ASSUMED, board is 40 A peak, motor rated about 4 A */
 #define CURRENT_LIMIT_A (5.0f)
 
+/* Hz. Source: ASSUMED, one twentieth of the 20 kHz loop, so 20 steps per time constant */
+#define CURRENT_LOOP_HZ (1000.0f)
+
+/* ns. Source: ASSUMED, op amp settling, ADC sample time and switching ring */
+#define SHUNT_MIN_ON_NS (1000.0f)
+
+/* rad. Source: ASSUMED, zero until the halls are aligned on the board */
+#define HALL_OFFSET_RAD (0.0f)
+
 /* ns. Source: ASSUMED, L6387 needs more than 200 ns */
 #define DEAD_TIME_NS (500)
 

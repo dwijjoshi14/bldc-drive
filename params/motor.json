@@ -53,6 +53,21 @@
       "unit": "A",
       "source": "ASSUMED, board is 40 A peak, motor rated about 4 A"
     },
+    "CURRENT_LOOP_HZ": {
+      "value": 1000.0,
+      "unit": "Hz",
+      "source": "ASSUMED, one twentieth of the 20 kHz loop, so 20 steps per time constant"
+    },
+    "SHUNT_MIN_ON_NS": {
+      "value": 1000.0,
+      "unit": "ns",
+      "source": "ASSUMED, op amp settling, ADC sample time and switching ring"
+    },
+    "HALL_OFFSET_RAD": {
+      "value": 0.0,
+      "unit": "rad",
+      "source": "ASSUMED, zero until the halls are aligned on the board"
+    },
     "DEAD_TIME_NS": {
       "value": 500,
       "unit": "ns",
