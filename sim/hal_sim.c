@@ -4,6 +4,8 @@
  * Day 1: the switching stage was an average voltage source.
  * Day 2: each leg can switch inside the period, the gate driver has dead time,
  * and the ADC latches the phase currents at a chosen instant.
+ * Day 3: the low side shunts are latched at the start of the period, the halls
+ * follow the plant angle, and the shaft can be held at a fixed speed.
  *
  * Plant step: 0.1 us, forward Euler, ten steps per microsecond. L/R is 1 ms, so
  * the step is 10000 times smaller than the fastest electrical pole. A 0.1 us
@@ -15,6 +17,10 @@
  * duty * T centred on the middle of the period. The phase voltage is the leg
  * state minus the mean of the three, which is the floating neutral.
  *
+ * The shunt carries the phase current only while its low side is on. The model
+ * reads zero on a leg that is high at the latch, which is what the amplifier
+ * sees.
+ *
  * The model is a model. Agreement between this plant and a test that uses the
  * same equations is a regression guard, not a validation.
  */
@@ -24,6 +30,7 @@
 #include <stdint.h>
 
 #include "hal.h"
+#include "hall.h"
 #include "hal_sim.h"
 #include "params.h"
 #include "svm.h"
@@ -41,7 +48,10 @@ static const uint32_t PERIOD_US = 1000000u / (uint32_t)PWM_HZ;
 
 static sim_state_t g;
 static bool g_rotor_locked = false;
+static bool g_speed_held = false;
+static float g_held_speed = 0.0f;
 static float g_load_nm = 0.0f;
+static float g_hall_offset_rad = 0.0f;
 static sim_modulation_t g_modulation = SIM_AVERAGE;
 static sim_sample_point_t g_sample_point = SIM_SAMPLE_NONE;
 static uint32_t g_dead_time_ns = 0u;
@@ -77,6 +87,9 @@ static void plant_step(void)
     float va;
     float vb;
     float vc;
+    float high_a;
+    float high_b;
+    float high_c;
 
     if (g_modulation == SIM_SWITCHING) {
         const float sa = leg_state(g.duty_a, in_period);
@@ -86,11 +99,19 @@ static void plant_step(void)
         va = g.vbus * (sa - s_mean);
         vb = g.vbus * (sb - s_mean);
         vc = g.vbus * (sc - s_mean);
+        high_a = sa;
+        high_b = sb;
+        high_c = sc;
     } else {
         const float d_mean = (g.duty_a + g.duty_b + g.duty_c) / 3.0f;
         va = g.vbus * (g.duty_a - d_mean);
         vb = g.vbus * (g.duty_b - d_mean);
         vc = g.vbus * (g.duty_c - d_mean);
+        /* No legs to switch, so the shunts see the phase current at any
+         * instant. */
+        high_a = 0.0f;
+        high_b = 0.0f;
+        high_c = 0.0f;
     }
 
     if (g_dead_time_ns > 0u) {
@@ -136,7 +157,9 @@ static void plant_step(void)
     const float torque = KT_NM_PER_A * (ia * sa + ib * sb + ic * sc);
 
     float omega = g.omega_mech;
-    if (g_rotor_locked) {
+    if (g_speed_held) {
+        omega = g_held_speed;
+    } else if (g_rotor_locked) {
         omega = 0.0f;
     } else {
         const float alpha =
@@ -155,8 +178,21 @@ static void plant_step(void)
     g_substep++;
     g.time_us = g_substep / SUBSTEPS;
 
-    /* The ADC latch. The centre of the window is half a period in. */
+    /* The halls follow the plant angle, with the mounting error added. */
+    g.halls = hall_state_from_angle(g.theta_elec + g_hall_offset_rad);
+
+    /*
+     * The shunt latch, once per period at the start of it. A leg that is high
+     * at that instant has no low side path, so its shunt reads zero.
+     */
     const uint32_t now = substep_in_period();
+    if (now == 0u) {
+        g.shunt_a = (high_a > 0.5f) ? 0.0f : g.ia;
+        g.shunt_b = (high_b > 0.5f) ? 0.0f : g.ib;
+        g.shunt_c = (high_c > 0.5f) ? 0.0f : g.ic;
+    }
+
+    /* The ADC latch. The centre of the window is half a period in. */
     const bool at_centre =
         (g_sample_point == SIM_SAMPLE_CENTRE) && (now == SUB_PER_PERIOD / 2u);
     const bool at_edge = (g_sample_point == SIM_SAMPLE_EDGE) && (now == 0u);
@@ -195,6 +231,24 @@ void hal_read_currents(float *ia, float *ib, float *ic)
     if (ic != NULL) {
         *ic = src[2];
     }
+}
+
+void hal_read_shunts(float *ia, float *ib, float *ic)
+{
+    if (ia != NULL) {
+        *ia = g.shunt_a;
+    }
+    if (ib != NULL) {
+        *ib = g.shunt_b;
+    }
+    if (ic != NULL) {
+        *ic = g.shunt_c;
+    }
+}
+
+uint8_t hal_read_halls(void)
+{
+    return g.halls;
 }
 
 float hal_read_vbus(void)
@@ -237,10 +291,17 @@ void sim_reset(void)
     g.dead_time_v_a = 0.0f;
     g.dead_time_v_b = 0.0f;
     g.dead_time_v_c = 0.0f;
+    g.shunt_a = 0.0f;
+    g.shunt_b = 0.0f;
+    g.shunt_c = 0.0f;
+    g.halls = hall_state_from_angle(0.0f);
     g.time_us = 0u;
     g_substep = 0u;
     g_rotor_locked = false;
+    g_speed_held = false;
+    g_held_speed = 0.0f;
     g_load_nm = 0.0f;
+    g_hall_offset_rad = 0.0f;
     g_modulation = SIM_AVERAGE;
     g_sample_point = SIM_SAMPLE_NONE;
     g_dead_time_ns = 0u;
@@ -261,9 +322,25 @@ void sim_lock_rotor(bool locked)
     g_rotor_locked = locked;
 }
 
+void sim_hold_speed_mech(float rad_s)
+{
+    g_speed_held = true;
+    g_held_speed = rad_s;
+}
+
 void sim_set_load_nm(float torque)
 {
     g_load_nm = torque;
+}
+
+void sim_set_vbus(float volts)
+{
+    g.vbus = volts;
+}
+
+void sim_set_hall_offset_rad(float offset_rad)
+{
+    g_hall_offset_rad = offset_rad;
 }
 
 void sim_set_modulation(sim_modulation_t mode)
