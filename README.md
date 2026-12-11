@@ -6,11 +6,11 @@ implements the same header over a plant model. The loop that the tests exercise 
 the laptop is the loop that will be flashed, which is why this repo can be
 complete before any part arrives.
 
-**Status: day 2 of 7. Software only. No board, no motor, no parts bought.**
+**Status: day 3 of 7. Software only. No board, no motor, no parts bought.**
 
 ## Results, as measured
 
-From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-10, with
+From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-11, with
 gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 [docs/results.md](docs/results.md).
 
@@ -18,19 +18,21 @@ gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 | --- | --- | --- |
 | Plant step | 0.1 us, average voltage or switching legs | `sim/hal_sim.c` |
 | SVM linear limit at a 19.5 V bus | 11.2583 V, which is `vbus / sqrt(3)` | `svm_linear_limit_and_clip` |
-| Voltage vector to duties and back | worst error 1.4e-06 V over 36 points | `svm_round_trip_volt_seconds` |
 | Dead time, 500 ns at 20 kHz, 19.5 V | 0.195 V per phase, signed by current | `dead_time_volts_signed_by_current` |
-| Phase a to b voltage with dead time | 1.950 V falls to 1.560 V | `dead_time_moves_line_voltage` |
 | Ripple at a 2.419 A fundamental | 0.087 A peak to peak | `sampling_point_error_and_thd` |
-| Current error at 2.419 A peak, centre sample | 0.0063 A RMS, edge sample 0.0065 A RMS | `sampling_point_error_and_thd` |
-| Same, with 500 ns of dead time | 0.4215 A RMS, THD 2.68 percent | `sampling_point_error_and_thd` |
-| Electrical time constant | 1000 us measured, L/R is 1000 us | `electrical_time_constant` |
-| Test entries | 13 pass: 12 unit tests and the header check | `ctest --preset dev` |
+| Current loop gains at 1 kHz, 0.35 ohm, 350 uH | kp 2.199 V/A, ki 2199 V/(A s) | `current_loop_tracks_a_step` |
+| 2 A q axis step at 1500 rpm | 0.0001 A rms of error, 0.0001 A worst | `current_loop_tracks_a_step` |
+| 5 A asked on a 1.0 V bus | clamped at 0.5774 V, 1.514 A held, 0.0004 A after 5 ms | `current_loop_holds_the_voltage_limit` |
+| Same 2 A run with 500 ns of dead time | 0.0271 A rms without compensation, 0.0043 A with | `dead_time_compensation_cuts_current_error` |
+| Shunt fed loop, 1 A at 1500 rpm, switching plant | 800 of 800 periods complete, mean iq 1.0001 A | `loop_runs_on_reconstructed_shunts` |
+| Three shunt duty ceiling, 1000 ns of 50000 ns | 0.9600, above that the frame is held | `shunt_window_limits_top_duty` |
+| Hall angle quantisation | worst 30.00 deg, mean 15.00 deg | `hall_angle_quantised_to_a_sector` |
+| Hall offset, 10 deg mounting error | mean 10.061 deg without, 0.061 deg with | `hall_offset_aligns_the_mean` |
+| Test entries | 23 pass: 22 unit tests and the header check | `ctest --preset dev` |
 
-Day 2 shows that the sampling instant is not the main error term here: at this
-current the ripple is 0.087 A peak to peak, 3.6 percent of the fundamental, and
-dead time is 67 times larger than the sampling difference. `docs/results.md` says
-why the model cannot show the usual reason to sample at the centre.
+Day 2 showed that the sampling instant is not the main error term here. Day 3
+shows the closed loop: dead time costs 0.0271 A rms at 2 A when the loop cannot
+see it, and the compensation takes that to 0.0043 A rms.
 
 ## Architecture
 
@@ -38,7 +40,9 @@ why the model cannot show the usual reason to sample at the centre.
                         firmware/  (C11, includes hal.h and the C standard only)
                         +--------------------------------------+
                         | svm: vector to duties, dead time      |  day 2
-                        | current loop 20 kHz                   |  day 3
+                        | shunt: three low side shunts          |  day 3
+                        | current loop, PI in the rotor frame   |  day 3
+                        | hall: six states to a sector angle    |  day 3
                         | speed loop 2 kHz                      |  day 4
                         | protection                            |  day 5
                         +------------------+-------------------+
@@ -48,13 +52,17 @@ why the model cannot show the usual reason to sample at the centre.
         +-----------v------------+                 +--------------v---------------+
         | target port (day 7)     |                 | sim/hal_sim.c                 |
         | STM32G431B timers, ADC  |                 | 0.1 us plant, switching legs, |
-        +-------------------------+                 | dead time, ADC latch          |
+        +-------------------------+                 | dead time, ADC latch, shunts, |
+                                                    | halls, held shaft speed       |
                                                     +--------------+----------------+
                                                                    |
                                                         +----------v----------+
                                                         | tests/test_plant.c  |
                                                         | tests/test_svm.c    |
                                                         | tests/test_sampling |
+                                                        | tests/test_loop.c   |
+                                                        | tests/test_shunt.c  |
+                                                        | tests/test_hall.c   |
                                                         | one ctest per test  |
                                                         +---------------------+
 ```
@@ -68,7 +76,7 @@ python3 tools/gen_params.py
 cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
 cmake --preset asan && cmake --build --preset asan -j && ctest --preset asan
 ./build/dev/bldc_tests                                     # all tests, with numbers
-./build/dev/bldc_tests sampling_point_error_and_thd         # one test
+./build/dev/bldc_tests current_loop_tracks_a_step           # one test
 ```
 
 `params/motor.json` is the only place a motor number lives. `firmware/params.h` is
@@ -78,8 +86,9 @@ about a constant.
 
 The firmware size job needs `arm-none-eabi-gcc` and `libnewlib-arm-none-eabi`,
 which carries the target C headers. It builds for cortex-m4 at -O2 and adds up
-the per-function `.text` sections. `firmware/svm.c` is 748 bytes of a 32768 byte
-budget.
+the per-function `.text` sections. The four firmware files total 2656 bytes of a
+32768 byte budget: `current_loop.c` 1020, `svm.c` 748, `shunt.c` 656, `hall.c`
+232.
 
 ## Limits, stated on purpose
 
@@ -90,19 +99,25 @@ budget.
 - Dead time is a voltage error per phase. There is no diode drop, no reverse
   recovery and no gate driver asymmetry in the model.
 - The switching model has no switching noise, no gate driver delay and no ADC
-  settling. So it cannot show why a real drive samples at the centre of the
-  period, and it does not try.
+  settling, and the shunts have no offset, no noise and no ringing. So it cannot
+  show why a real drive samples at the centre of the period.
 - The duty grid is 0.2 percent, because the plant steps every 0.1 us inside a
   50 us period. The board resolves about 0.05 percent.
+- The current loop has no decoupling feedforward, and there is no speed loop yet,
+  so the shaft speed in every test is held by the simulator.
+- The three shunt method stops measuring above 0.96 duty at 1000 ns of settling
+  time. The model holds the last frame there; a real drive has to plan the duty
+  pattern around it.
+- The halls give a 60 degree sector, so their angle is not good enough for the
+  current loop. The loop uses the encoder; the halls are the sector check.
 - The 5 A current limit in `params/motor.json` is not enforced. Protection is
-  day 5, and the 2.419 A in the sampling test is under the limit by luck.
-- Every motor number is `ASSUMED`. The datasheet replaces them before day 3, and
+  day 5.
+- Every motor number is `ASSUMED`. The datasheet is still needed, and
   `params/motor.json` says which value is which.
 - One motor, one board, halls plus an encoder. No sensorless, no field weakening.
 
 ## What I would add next
 
-Day 3: the 20 kHz current loop on the measured currents, three shunt
-reconstruction, dead time compensation from `svm_dead_time_volts`, and the hall
-angle with its offset. The motor datasheet is needed before that day, because
-every number gains from being real.
+Day 4: a 2 kHz speed loop around the current loop, a position loop, and
+`tools/tune.py` to take R, L and the inertia and print the gains with the
+predicted bandwidth and phase margin.

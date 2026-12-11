@@ -9,11 +9,54 @@ before the plant exists: that run is red on purpose, and
 | --- | --- | --- |
 | 1 | skeleton, hal contract, parameter file, plant, first red test | done |
 | 2 | space vector modulation, dead time, sampling instant | done |
-| 3 | current loop, three shunt reconstruction, hall angle | not started |
+| 3 | current loop, three shunt reconstruction, hall angle | done |
 | 4 | speed and position loops, `tools/tune.py` | not started |
 | 5 | protection: overcurrent, overvoltage, undervoltage, overtemperature, stall | not started |
 | 6 | telemetry, recorder, replay | not started |
 | 7 | bring up document, results, package, tag `v1.0.0-software` | not started |
+
+## Day 3, what this day does
+
+- `firmware/current_loop.c` is a PI controller in the rotor frame, one step per
+  PWM period, so 20 kHz. The gains come from the electrical pole: `kp = L * wc`
+  and `ki = R * wc`, with `wc` at 1 kHz. The closed loop is first order at that
+  band, so the current settles in about a millisecond.
+- The modulator can make at most `vbus / sqrt(3)`. The loop clamps the vector
+  there and stops the integrator while the clamp is active, and it holds the
+  integrator inside the limit. A demand the bus cannot meet gives a clamped
+  voltage and a fast recovery, not a wound up integrator.
+- Dead time compensation uses the day 2 function with the opposite sign: the
+  inverter loses `svm_dead_time_volts`, so the loop asks for that much more of
+  the measured current.
+- `firmware/shunt.c` rebuilds the phase currents from the three low side shunts.
+  A leg whose duty is above `1 - 2 * min_on * pwm_hz` has too short a window at
+  the edge of the period, so it is skipped and the third current comes from the
+  sum. With fewer than two good legs the frame holds the last good values and
+  reports `complete` false.
+- `firmware/hall.c` turns the six hall states into a sector angle. The angle is
+  the middle of a 60 degree sector, so the error is up to 30 degrees and 15
+  degrees on average. One offset takes out the mean mounting error, not that
+  quantisation, which is why the current loop uses the encoder angle.
+- `firmware/hal.h` gains two reads: the three shunt currents, latched at the
+  start of the period, and the hall state. The simulator holds the shaft at a
+  fixed speed, as a dynamometer would, so the back emf is present without a
+  speed loop.
+- Ten new tests, plus two red proofs: remove the compensation, or remove the
+  third phase rebuild, and the day 3 measurements fail.
+
+## Cut or assumed on day 3
+
+- The shunt model has no amplifier offset, no noise and no ringing. A real board
+  needs an offset calibration at zero current, which this repo does not have.
+- The loop has no decoupling feedforward. The integrator supplies the cross
+  coupling and the back emf, so a fast speed change leans on it.
+- The hall table is one order of the six states, marked `ASSUMED`. Another motor
+  or another wiring changes it.
+- The dead time compensation uses the current of the sample, so a current that
+  crosses zero inside the period gets the wrong sign for part of it. The
+  residual in the measurement is mostly that.
+- The duty grid is still 0.2 percent, and the 1500 rpm shaft speed is set by the
+  test, not by a speed loop.
 
 ## Day 2, what this day does
 
