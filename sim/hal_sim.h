@@ -18,6 +18,10 @@ typedef struct {
     float v_a, v_b, v_c;
     /* V, the dead time part of v_a, v_b, v_c. Zero when dead time is off. */
     float dead_time_v_a, dead_time_v_b, dead_time_v_c;
+    /* A, the last shunt latch, at the start of the period. Zero on a leg whose
+     * low side was off at that instant. */
+    float shunt_a, shunt_b, shunt_c;
+    uint8_t halls;      /* 1 to 6, the last hall state */
     uint32_t time_us;
 } sim_state_t;
 
@@ -52,8 +56,22 @@ void sim_advance_us(uint32_t us);
 /* Hold the rotor still, so only the electrical dynamics run. */
 void sim_lock_rotor(bool locked);
 
+/*
+ * Turn the shaft at a fixed mechanical speed, as a dynamometer would. The angle
+ * then advances, the back emf is present, and the torque does not change the
+ * speed. speed 0 is the same as sim_lock_rotor(true).
+ */
+void sim_hold_speed_mech(float rad_s);
+
 /* Set a constant load torque in N m. */
 void sim_set_load_nm(float torque);
+
+/* Set the DC bus in V. */
+void sim_set_vbus(float volts);
+
+/* Mechanical mounting error of the halls, in rad. The halls report the plant
+ * angle plus this offset. */
+void sim_set_hall_offset_rad(float offset_rad);
 
 /* Average voltage, or switching legs. Call after sim_reset. */
 void sim_set_modulation(sim_modulation_t mode);
