@@ -11,6 +11,7 @@
 #ifndef BLDC_HAL_H
 #define BLDC_HAL_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* Reset the hardware and the driver state. Call once at start. */
@@ -24,6 +25,18 @@ void hal_pwm_set(float duty_a, float duty_b, float duty_c);
 
 /* Phase currents in A. Positive is into the motor. */
 void hal_read_currents(float *ia, float *ib, float *ic);
+
+/*
+ * The three low side shunt currents in A, latched at the start of the period.
+ *
+ * A leg whose low side is off at that instant carries no shunt current, so its
+ * reading is zero and the caller must decide from the duty whether to use it.
+ * firmware/shunt.h does that and rebuilds the third phase.
+ */
+void hal_read_shunts(float *ia, float *ib, float *ic);
+
+/* The three hall inputs as a state 1 to 6, one bit per phase. */
+uint8_t hal_read_halls(void);
 
 /* DC bus voltage in V. */
 float hal_read_vbus(void);
