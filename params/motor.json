@@ -58,6 +58,26 @@
       "unit": "Hz",
       "source": "ASSUMED, one twentieth of the 20 kHz loop, so 20 steps per time constant"
     },
+    "SPEED_LOOP_HZ": {
+      "value": 2000,
+      "unit": "Hz",
+      "source": "plan, one speed step per ten 20 kHz periods"
+    },
+    "SPEED_LOOP_BW_HZ": {
+      "value": 100.0,
+      "unit": "Hz",
+      "source": "ASSUMED, one tenth of the current loop band"
+    },
+    "SPEED_MAX_RPM": {
+      "value": 3000,
+      "unit": "rpm",
+      "source": "ASSUMED, 42BLF03 class rated speed"
+    },
+    "POSITION_LOOP_BW_HZ": {
+      "value": 20.0,
+      "unit": "Hz",
+      "source": "ASSUMED, one fifth of the speed loop band"
+    },
     "SHUNT_MIN_ON_NS": {
       "value": 1000.0,
       "unit": "ns",

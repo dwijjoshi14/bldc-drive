@@ -40,6 +40,18 @@
 /* Hz. Source: ASSUMED, one twentieth of the 20 kHz loop, so 20 steps per time constant */
 #define CURRENT_LOOP_HZ (1000.0f)
 
+/* Hz. Source: plan, one speed step per ten 20 kHz periods */
+#define SPEED_LOOP_HZ (2000)
+
+/* Hz. Source: ASSUMED, one tenth of the current loop band */
+#define SPEED_LOOP_BW_HZ (100.0f)
+
+/* rpm. Source: ASSUMED, 42BLF03 class rated speed */
+#define SPEED_MAX_RPM (3000)
+
+/* Hz. Source: ASSUMED, one fifth of the speed loop band */
+#define POSITION_LOOP_BW_HZ (20.0f)
+
 /* ns. Source: ASSUMED, op amp settling, ADC sample time and switching ring */
 #define SHUNT_MIN_ON_NS (1000.0f)
 
