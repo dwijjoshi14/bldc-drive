@@ -238,3 +238,115 @@ firmware library only in `6197c94`. So `6041964` and `f0be728` do not link, and
 their CI runs are red. The head of the day is green on all three jobs. The fault
 is in the order of the commits, not in the code: a file that arrives before the
 build knows about it. The next day puts the build change with the file it needs.
+
+## 2026-12-12, commit c538ad0, day 4
+
+Command:
+
+```
+cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
+```
+
+Result: 30 of 30 entries pass, on the `dev` preset and on the `asan` preset.
+Twenty-eight are unit tests, one is the parameter header check, one is the
+tuning check. Day 4 adds six tests.
+
+| Check | Measured | Expected | Note |
+| --- | --- | --- | --- |
+| Speed loop gains at 100 Hz, 120 g cm^2, 0.043 N m/A | kp 0.1753 A/(rad/s), ki 22.0345 A/rad | `J wc / Kt` and `kp wc / 5` | the firmware and `tools/tune.py` use the same formula |
+| 1000 rpm step on a free shaft, 40 ms settle | mean 999.13 rpm, worst 4.56 rpm (0.46 percent) | 1000 rpm | 7 speed ticks on the 5 A limit while it climbs |
+| Same step, highest speed | 1031.55 rpm | 1000 rpm | 3.2 percent overshoot, at a predicted phase margin of 64 deg |
+| 0.02 N m load step at 1000 rpm | 0.465 A of q axis current needed, mean 998.88 rpm, worst 5.04 rpm (0.50 percent) | 1000 rpm | the integrator finds the current |
+| 20 A demanded on the 5 A limit | output 5.0000 A, integrator 0.0000 A | at the limit | the integrator holds, so the output cannot wind up |
+| The error then turns over, -20 rad/s | -3.5069 A, not limited | inside the limit | the loop leaves the clamp at once |
+| Speed from two angle reads, 1000 rpm | 104.72 rad/s in one tick | 104.72 rad/s | one tick is 0.2094 rad of electrical angle |
+| The same read across the 2 pi wrap | 104.72 rad/s | 104.72 rad/s | no spike at the turn |
+| Position move, 0.60 rad electrical | final error 0.0001 rad mechanical, 0.02 deg electrical | 0 | the move is 8.6 deg mechanical |
+| Same move, peak angle | 0.6003 rad electrical | 0.60 rad | 0.05 percent overshoot |
+| Position error from -3.0 to 3.0 rad electrical | -0.0708 rad mechanical, speed demand -8.90 rad/s | the short way, not 1.5 rad | across the wrap |
+| Tune tool, speed loop | crossover 101.0 Hz, phase margin 64.0 deg | 100 Hz | model: inner loop at 1 kHz and a 2 kHz hold |
+| Tune tool, position loop | crossover 19.6 Hz, phase margin 77.1 deg | 20 Hz | model: the closed speed loop and a 2 kHz hold |
+
+Firmware size, same date, from `bash tools/firmware_size.sh` with
+arm-none-eabi-gcc 13.3.1 for cortex-m4 at -O2: `current_loop.c` 1020 bytes,
+`svm.c` 748, `shunt.c` 656, `speed_loop.c` 400, `position_loop.c` 336, `hall.c`
+232, total 3392 bytes of a 32768 byte budget.
+
+### The design fault the load test found
+
+The first speed loop used `ki = b * wc / Kt`, the gain that cancels the
+mechanical pole `b / J`. The step passed and the load step did not: mean
+983.26 rpm against 1000, worst error 18.89 rpm, and the error decayed with
+`J / b`, which is 1.2 s here. `b` is 1e-5 N m s, an assumed number, and cancelling
+it puts the integral time at over a second. The gains in the table above put the
+integrator zero at a fifth of the band instead, and the same load step then
+settles to 0.50 percent.
+
+### A fault in the tool, found before the numbers above
+
+The first version of `tools/tune.py` reported a 81.6 Hz speed crossover where the
+design asks for 100 Hz. The bisection evaluated the loop transfer at a real
+frequency, `2 pi f`, instead of at `j 2 pi f`. The gain of the wrong argument is
+close to the right one, so the loop still found a crossing, but not the one it
+claims to report. The `j` is in the file now, and every row above comes from
+the fixed tool.
+
+### The plant datum changed, and day 3 moved with it
+
+The Park transform in the current loop puts a positive q axis current a quarter
+turn ahead of the phase a sine. With the day 3 plant that current made a negative
+torque. A held shaft hid it, and the first speed loop drove the shaft backwards
+at 2514 rpm. The plant now uses minus the sine for the back emf of phase a, and
+the torque carries the same sign, so the electrical power into the back emf still
+equals the mechanical power out.
+
+The day 3 tests run again at this commit, on the new datum:
+
+| Day 3 number | At 6197c94 | At this commit |
+| --- | --- | --- |
+| Dead time error with compensation, 2 A | 0.0043 A rms | 0.0049 A rms |
+| Ratio to the run without compensation | 0.16 | 0.18 |
+| Mean iq, shunt fed loop for a 1 A demand | 1.0001 A | 0.9999 A |
+
+The other day 3 numbers are unchanged. The sign flip is a reflection of the same
+waveforms, so the residuals move by the amount the dead time compensation and the
+0.2 percent duty grid allow, and no more.
+
+### The red proofs for day 4
+
+Three lines were changed on purpose and each one made a day 4 test fail. Output
+from the working copy at the commit above:
+
+```
+load needs 0.465 A of q axis current, mean 983.26 rpm, worst error 18.89 rpm (1.89 percent)
+FAIL tests/test_speed.c:157: r.mean = 102.966957, want 104.719757 +- 1.047198
+
+20 A of demand on a 5.0 A limit: output 5.0000 A, integrator 5.0000 A
+error -20 rad/s: output 1.4931 A, limited 0
+FAIL tests/test_speed.c:187: iq < 0.0f
+
+error from -3.0 to 3.0 rad electrical: 1.5000 rad mechanical, speed demand 188.50 rad/s
+FAIL tests/test_position.c:136: error = 1.500000, want 0.000000 +- 0.785398
+```
+
+The three changes were `ki = b wc / Kt` instead of `kp wc / 5`, integrating while
+the current limit is active, and dropping the wrap of the position error.
+
+### What this block does not show
+
+- No hardware. No flash, no spin, no bench speed. The board and the motor are not
+  bought, and every motor number is still `ASSUMED`.
+- The speed comes from two encoder reads with no filter. The simulator's angle is
+  exact, so the 0.46 percent step error says nothing about what a quantised,
+  noisy encoder will do. That number waits for the board.
+- The load is a constant torque in the model. There is no cogging, no friction
+  that changes with position, and no load that changes with speed.
+- The position loop holds a position modulo one electrical turn. Nothing here
+  shows a multi turn move, a homing sequence or a move across the wrap with a
+  real encoder.
+- The predicted crossovers and margins are the model in `tools/tune.py`, built
+  from the same equations as the gains. The measured step overshoot of 3.2
+  percent is consistent with the 64 degree margin, and neither is a bench result.
+- The torque constant, the inertia and the viscous term are the same numbers in
+  the loop and in the plant. A wrong inertia scales kp and leaves the loop
+  stable, and this model cannot show how far wrong it can be.
