@@ -10,10 +10,59 @@ before the plant exists: that run is red on purpose, and
 | 1 | skeleton, hal contract, parameter file, plant, first red test | done |
 | 2 | space vector modulation, dead time, sampling instant | done |
 | 3 | current loop, three shunt reconstruction, hall angle | done |
-| 4 | speed and position loops, `tools/tune.py` | not started |
+| 4 | speed and position loops, `tools/tune.py` | done |
 | 5 | protection: overcurrent, overvoltage, undervoltage, overtemperature, stall | not started |
 | 6 | telemetry, recorder, replay | not started |
 | 7 | bring up document, results, package, tag `v1.0.0-software` | not started |
+
+## Day 4, what this day does
+
+- `firmware/speed_loop.c` is a PI controller around the current loop, one step
+  per 2 kHz tick, so one step per ten 20 kHz periods. The gain comes from the
+  mechanical plant: `kp = J * wc / Kt`, with `wc` at 100 Hz, a tenth of the
+  current loop band. The integrator zero sits at a fifth of that band, so
+  `ki = kp * wc / 5`.
+- The zero does not cancel the viscous pole `b / J`. That pole is 0.133 Hz here,
+  and `b` is an assumed number. Cancelling it puts the integral time at
+  `J / b`, over a second, and a 0.02 N m load step then leaves 17 rpm of error
+  100 ms later. The measurement is in `docs/results.md`.
+- The q axis demand is clamped to `CURRENT_LIMIT_A`, and the integrator holds
+  while the clamp is active, so a long acceleration does not wind it up.
+- `speed_from_angle` makes the speed from two angle reads, one tick apart, with
+  the difference wrapped to plus or minus pi, so the pass through 2 pi does not
+  show up as a speed spike.
+- `firmware/position_loop.c` is proportional: a mechanical speed demand of `kp`
+  times the angle error, with `kp = 2 pi f` at 20 Hz and the speed demand clamped
+  to `SPEED_MAX_RPM`. The drive has one encoder angle and no index, so the known
+  position is modulo one electrical turn and the loop takes the short way round
+  inside that window.
+- `tools/tune.py` reads `params/motor.json` and prints the three sets of gains,
+  the crossover and the phase margin of the speed and position loops. It models
+  the inner loop as a first order lag at its design band and adds a zero order
+  hold at the speed tick. `--check` makes the design rules a test.
+- Four new parameters, `SPEED_LOOP_HZ`, `SPEED_LOOP_BW_HZ`, `SPEED_MAX_RPM` and
+  `POSITION_LOOP_BW_HZ`, all through `params/motor.json`.
+- Six new tests, and three red proofs: the cancelling gains, no anti-windup, and
+  no wrap in the position error.
+- The plant changes one sign. The Park transform puts a positive q axis current
+  90 degrees ahead of the phase a sine, so the back emf of phase a is minus the
+  sine of the angle, and the torque carries the same sign. With the old datum a
+  positive q axis current made a negative torque, which the held shaft hid. The
+  electrical power into the back emf still equals the mechanical power out.
+
+## Cut or assumed on day 4
+
+- The speed is a raw difference of two angle reads, with no filter. On a real
+  encoder the quantisation is the limit, and a filter costs phase.
+- The position loop holds a position modulo one electrical turn. There is no
+  multi turn counter, no index pulse and no homing.
+- The position loop is proportional only. The speed loop inside removes the
+  steady error, and an integrator here would fight the wrap.
+- `SPEED_MAX_RPM`, the 100 Hz speed band and the 20 Hz position band are
+  `ASSUMED`. The predicted margins come from the same design equations that
+  produce the gains, so they are a consistency check, not a bench result.
+- No torque feedforward. A load step is rejected by the speed integrator, which
+  is fast enough in the model and untested on a real shaft.
 
 ## Day 3, what this day does
 

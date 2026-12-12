@@ -6,11 +6,11 @@ implements the same header over a plant model. The loop that the tests exercise 
 the laptop is the loop that will be flashed, which is why this repo can be
 complete before any part arrives.
 
-**Status: day 3 of 7. Software only. No board, no motor, no parts bought.**
+**Status: day 4 of 7. Software only. No board, no motor, no parts bought.**
 
 ## Results, as measured
 
-From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-11, with
+From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-12, with
 gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 [docs/results.md](docs/results.md).
 
@@ -23,16 +23,31 @@ gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 | Current loop gains at 1 kHz, 0.35 ohm, 350 uH | kp 2.199 V/A, ki 2199 V/(A s) | `current_loop_tracks_a_step` |
 | 2 A q axis step at 1500 rpm | 0.0001 A rms of error, 0.0001 A worst | `current_loop_tracks_a_step` |
 | 5 A asked on a 1.0 V bus | clamped at 0.5774 V, 1.514 A held, 0.0004 A after 5 ms | `current_loop_holds_the_voltage_limit` |
-| Same 2 A run with 500 ns of dead time | 0.0271 A rms without compensation, 0.0043 A with | `dead_time_compensation_cuts_current_error` |
-| Shunt fed loop, 1 A at 1500 rpm, switching plant | 800 of 800 periods complete, mean iq 1.0001 A | `loop_runs_on_reconstructed_shunts` |
+| Same 2 A run with 500 ns of dead time | 0.0271 A rms without compensation, 0.0049 A with | `dead_time_compensation_cuts_current_error` |
+| Shunt fed loop, 1 A at 1500 rpm, switching plant | 800 of 800 periods complete, mean iq 0.9999 A | `loop_runs_on_reconstructed_shunts` |
 | Three shunt duty ceiling, 1000 ns of 50000 ns | 0.9600, above that the frame is held | `shunt_window_limits_top_duty` |
 | Hall angle quantisation | worst 30.00 deg, mean 15.00 deg | `hall_angle_quantised_to_a_sector` |
 | Hall offset, 10 deg mounting error | mean 10.061 deg without, 0.061 deg with | `hall_offset_aligns_the_mean` |
-| Test entries | 23 pass: 22 unit tests and the header check | `ctest --preset dev` |
+| Speed loop gains at 100 Hz, 120 g cm^2, 0.043 N m/A | kp 0.1753 A/(rad/s), ki 22.03 A/rad | `speed_loop_tracks_a_step` |
+| 1000 rpm step on a free shaft | mean 999.13 rpm, worst 4.56 rpm, peak 1031.55 rpm | `speed_loop_tracks_a_step` |
+| 0.02 N m load step at 1000 rpm | 0.465 A needed, mean 998.88 rpm, worst 5.04 rpm | `speed_loop_rejects_a_load` |
+| 20 A asked on a 5 A limit | 5.0000 A held, integrator 0.0000 A, then -3.5069 A | `speed_loop_holds_the_current_limit` |
+| Position move, 0.60 rad electrical | final error 0.0001 rad mechanical, peak 0.6003 rad | `position_loop_holds_an_angle` |
+| Position error across the wrap | -0.0708 rad mechanical, not 1.5 | `position_takes_the_short_way_round` |
+| Tune tool, speed and position loops | crossover 101.0 and 19.6 Hz, margin 64.0 and 77.1 deg | `python3 tools/tune.py` |
+| Test entries | 30 pass: 28 unit tests, the header check and the tuning check | `ctest --preset dev` |
 
 Day 2 showed that the sampling instant is not the main error term here. Day 3
 shows the closed loop: dead time costs 0.0271 A rms at 2 A when the loop cannot
-see it, and the compensation takes that to 0.0043 A rms.
+see it, and the compensation takes that to 0.0049 A rms. Day 4 puts the speed
+and position loops around it on a free shaft, so the torque now sets the speed.
+
+Day 4 also changes one sign in the plant. The rotor datum was such that a
+positive q axis current made a negative torque, which a held shaft hid. The back
+emf of phase a is now minus the sine of the angle, and the torque carries the
+same sign, so the energy balance still holds. The day 3 residuals re-measured at
+this commit are 0.0049 A rms instead of 0.0043 A and 0.9999 A instead of
+1.0001 A.
 
 ## Architecture
 
@@ -43,7 +58,8 @@ see it, and the compensation takes that to 0.0043 A rms.
                         | shunt: three low side shunts          |  day 3
                         | current loop, PI in the rotor frame   |  day 3
                         | hall: six states to a sector angle    |  day 3
-                        | speed loop 2 kHz                      |  day 4
+                        | speed loop 2 kHz, PI on the q axis    |  day 4
+                        | position loop, P on the angle         |  day 4
                         | protection                            |  day 5
                         +------------------+-------------------+
                                            | hal.h
@@ -63,6 +79,8 @@ see it, and the compensation takes that to 0.0043 A rms.
                                                         | tests/test_loop.c   |
                                                         | tests/test_shunt.c  |
                                                         | tests/test_hall.c   |
+                                                        | tests/test_speed.c  |
+                                                        | tests/test_position |
                                                         | one ctest per test  |
                                                         +---------------------+
 ```
@@ -77,6 +95,7 @@ cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
 cmake --preset asan && cmake --build --preset asan -j && ctest --preset asan
 ./build/dev/bldc_tests                                     # all tests, with numbers
 ./build/dev/bldc_tests current_loop_tracks_a_step           # one test
+python3 tools/tune.py                                      # gains and margins
 ```
 
 `params/motor.json` is the only place a motor number lives. `firmware/params.h` is
@@ -86,9 +105,15 @@ about a constant.
 
 The firmware size job needs `arm-none-eabi-gcc` and `libnewlib-arm-none-eabi`,
 which carries the target C headers. It builds for cortex-m4 at -O2 and adds up
-the per-function `.text` sections. The four firmware files total 2656 bytes of a
-32768 byte budget: `current_loop.c` 1020, `svm.c` 748, `shunt.c` 656, `hall.c`
-232.
+the per-function `.text` sections. The six firmware files total 3392 bytes of a
+32768 byte budget: `current_loop.c` 1020, `svm.c` 748, `shunt.c` 656,
+`speed_loop.c` 400, `position_loop.c` 336, `hall.c` 232.
+
+`tools/tune.py` reads the same parameter file and prints the three sets of
+gains, the predicted crossover and the phase margin. It models the inner loop as
+a first order lag at its design band and adds a zero order hold at the speed
+tick. The numbers are a prediction, not a measurement. `--check` fails when the
+bands are not separated or a margin leaves 45 to 90 degrees.
 
 ## Limits, stated on purpose
 
@@ -103,8 +128,19 @@ the per-function `.text` sections. The four firmware files total 2656 bytes of a
   show why a real drive samples at the centre of the period.
 - The duty grid is 0.2 percent, because the plant steps every 0.1 us inside a
   50 us period. The board resolves about 0.05 percent.
-- The current loop has no decoupling feedforward, and there is no speed loop yet,
-  so the shaft speed in every test is held by the simulator.
+- The current loop has no decoupling feedforward. The speed loop is the only
+  outer loop, so a fast speed change leans on the current integrator.
+- The speed comes from two angle reads, one speed tick apart, with no filter. A
+  real encoder is quantised and noisy, and its speed signal will need one.
+- The position is known modulo one electrical turn: there is one encoder angle
+  and no index, so the position loop holds a position inside a quarter of a
+  mechanical turn on this motor. A multi turn position needs a counter.
+- The speed loop zero sits at a fifth of its band by design, and that ratio is a
+  choice. The cancelling design, `ki = b wc / Kt`, left 17 rpm of error 100 ms
+  after a 0.02 N m load step, because the tail decayed with `J / b`.
+- The rotor datum of the plant changed on day 4. Positive q axis current now
+  makes positive torque. A real motor's wiring decides that sign, and the board
+  will need a check of it.
 - The three shunt method stops measuring above 0.96 duty at 1000 ns of settling
   time. The model holds the last frame there; a real drive has to plan the duty
   pattern around it.
@@ -118,6 +154,6 @@ the per-function `.text` sections. The four firmware files total 2656 bytes of a
 
 ## What I would add next
 
-Day 4: a 2 kHz speed loop around the current loop, a position loop, and
-`tools/tune.py` to take R, L and the inertia and print the gains with the
-predicted bandwidth and phase margin.
+Day 5: protection. Overcurrent, overvoltage, undervoltage, overtemperature and
+stall, each with a threshold in the parameter file, a fault latch and a way for
+a test to trip it.
