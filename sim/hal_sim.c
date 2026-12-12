@@ -6,6 +6,10 @@
  * and the ADC latches the phase currents at a chosen instant.
  * Day 3: the low side shunts are latched at the start of the period, the halls
  * follow the plant angle, and the shaft can be held at a fixed speed.
+ * Day 4: with no hold the shaft is free, so the torque from the q axis current
+ * sets the speed and the speed and position loops can close on it. The rotor
+ * datum also changed: the back emf of phase a is minus the sine of the angle,
+ * so a positive q axis current makes a positive torque.
  *
  * Plant step: 0.1 us, forward Euler, ten steps per microsecond. L/R is 1 ms, so
  * the step is 10000 times smaller than the fastest electrical pole. A 0.1 us
@@ -139,9 +143,16 @@ static void plant_step(void)
     const float sb = sinf(g.theta_elec - TWO_PI_OVER_3_F);
     const float sc = sinf(g.theta_elec + TWO_PI_OVER_3_F);
 
+    /*
+     * Rotor datum: the Park transform in the current loop puts a positive q
+     * axis current 90 degrees ahead of the phase a sine, so the back emf of
+     * phase a is minus the sine of the angle. With this datum a positive q
+     * axis current makes a positive torque, and the power balance holds: the
+     * electrical power into the back emf equals the mechanical power out.
+     */
     const float emf_peak = KE_V_S_PER_RAD * g.omega_mech;
-    const float ea = emf_peak * sa;
-    const float eb = emf_peak * sb;
+    const float ea = -emf_peak * sa;
+    const float eb = -emf_peak * sb;
     /* The third back emf is not needed: ic is not independent. */
 
     /* Forward Euler on di/dt = (v - e - R i) / L, one tenth of a microsecond. */
@@ -153,8 +164,9 @@ static void plant_step(void)
     g.ib = ib;
     g.ic = ic;
 
-    /* Torque from power balance: e a i a + e b i b + e c i c over speed. */
-    const float torque = KT_NM_PER_A * (ia * sa + ib * sb + ic * sc);
+    /* Torque from power balance: e a i a + e b i b + e c i c over speed, with
+     * the same minus sign as the back emf above. */
+    const float torque = -KT_NM_PER_A * (ia * sa + ib * sb + ic * sc);
 
     float omega = g.omega_mech;
     if (g_speed_held) {
