@@ -75,4 +75,14 @@ int hall_angle_quantised_to_a_sector(void);
 int hall_offset_aligns_the_mean(void);
 int hall_rejects_an_impossible_state(void);
 
+/* tests/test_speed.c */
+int speed_loop_tracks_a_step(void);
+int speed_loop_rejects_a_load(void);
+int speed_loop_holds_the_current_limit(void);
+int speed_measurement_wraps_at_the_turn(void);
+
+/* tests/test_position.c */
+int position_loop_holds_an_angle(void);
+int position_takes_the_short_way_round(void);
+
 #endif /* BLDC_TESTS_H */

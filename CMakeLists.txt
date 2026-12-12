@@ -26,6 +26,8 @@ add_library(bldc_firmware STATIC
   firmware/shunt.c
   firmware/current_loop.c
   firmware/hall.c
+  firmware/speed_loop.c
+  firmware/position_loop.c
 )
 target_include_directories(bldc_firmware PUBLIC firmware)
 target_link_libraries(bldc_firmware PUBLIC bldc_warnings m)
@@ -45,6 +47,8 @@ add_executable(bldc_tests
   tests/test_loop.c
   tests/test_shunt.c
   tests/test_hall.c
+  tests/test_speed.c
+  tests/test_position.c
 )
 target_link_libraries(bldc_tests PRIVATE bldc_sim bldc_warnings)
 
@@ -72,6 +76,12 @@ set(BLDC_TESTS
   hall_angle_quantised_to_a_sector
   hall_offset_aligns_the_mean
   hall_rejects_an_impossible_state
+  speed_loop_tracks_a_step
+  speed_loop_rejects_a_load
+  speed_loop_holds_the_current_limit
+  speed_measurement_wraps_at_the_turn
+  position_loop_holds_an_angle
+  position_takes_the_short_way_round
 )
 foreach(test_name IN LISTS BLDC_TESTS)
   add_test(NAME ${test_name} COMMAND bldc_tests ${test_name})
@@ -82,6 +92,10 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME params_header_in_sync
            COMMAND ${Python3_EXECUTABLE}
                    ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_params.py --check)
+  # The tuning tool has to agree with the design rules it states.
+  add_test(NAME tune_reports_the_gains
+           COMMAND ${Python3_EXECUTABLE}
+                   ${CMAKE_CURRENT_SOURCE_DIR}/tools/tune.py --check)
 else()
   message(WARNING "python3 not found, the params_header_in_sync test is not registered")
 endif()

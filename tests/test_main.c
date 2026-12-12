@@ -5,7 +5,8 @@
  * Run one:      ./bldc_tests svm_round_trip_volt_seconds
  *
  * The tests live in test_plant.c, test_svm.c, test_sampling.c, test_loop.c,
- * test_shunt.c and test_hall.c. This file holds the list and the runner.
+ * test_shunt.c, test_hall.c, test_speed.c and test_position.c. This file holds
+ * the list and the runner.
  */
 #include <stddef.h>
 #include <stdio.h>
@@ -38,6 +39,15 @@ static const test_case TESTS[] = {
     {"hall_angle_quantised_to_a_sector", hall_angle_quantised_to_a_sector},
     {"hall_offset_aligns_the_mean", hall_offset_aligns_the_mean},
     {"hall_rejects_an_impossible_state", hall_rejects_an_impossible_state},
+    {"speed_loop_tracks_a_step", speed_loop_tracks_a_step},
+    {"speed_loop_rejects_a_load", speed_loop_rejects_a_load},
+    {"speed_loop_holds_the_current_limit",
+     speed_loop_holds_the_current_limit},
+    {"speed_measurement_wraps_at_the_turn",
+     speed_measurement_wraps_at_the_turn},
+    {"position_loop_holds_an_angle", position_loop_holds_an_angle},
+    {"position_takes_the_short_way_round",
+     position_takes_the_short_way_round},
 };
 
 static const size_t TEST_COUNT = sizeof(TESTS) / sizeof(TESTS[0]);
