@@ -11,9 +11,56 @@ before the plant exists: that run is red on purpose, and
 | 2 | space vector modulation, dead time, sampling instant | done |
 | 3 | current loop, three shunt reconstruction, hall angle | done |
 | 4 | speed and position loops, `tools/tune.py` | done |
-| 5 | protection: overcurrent, overvoltage, undervoltage, overtemperature, stall | not started |
+| 5 | protection: overcurrent, overvoltage, undervoltage, overtemperature, stall | done |
 | 6 | telemetry, recorder, replay | not started |
 | 7 | bring up document, results, package, tag `v1.0.0-software` | not started |
+
+## Day 5, what this day does
+
+- `firmware/protect.c` checks five conditions once per PWM period: the largest
+  phase current, the DC bus high, the DC bus low, the board temperature and a
+  stall. Each one is a comparison against a limit from `params/motor.json`.
+- Overvoltage, undervoltage and overtemperature have a trip value and a clear
+  value. A condition that has been raised stays raised until the measurement
+  passes the clear value, so a bus that sits on the edge of a trip does not
+  start and stop the drive.
+- Overcurrent holds for `PROTECT_OVERCURRENT_MS`, 1 ms, which is 20 periods at
+  20 kHz. One noisy sample does not stop the drive, and a real overcurrent does
+  within a millisecond.
+- Stall needs both parts: the speed loop asks for the current limit, and the
+  speed stays under `PROTECT_STALL_RPM` for `PROTECT_STALL_MS`. Full current
+  while the shaft turns is an acceleration, and standstill with no demand is
+  idle. Neither trips.
+- The latch is a mask of five bits. A condition that has tripped stays in the
+  mask after the measurement returns to normal, until `protect_clear` or
+  `protect_reset`. `protect_clear` refuses while a condition is still raised:
+  clearing a latch does not make the drive safe. `protect_reset` is the power on
+  path.
+- Ten new parameters in `params/motor.json`: the five limits, the four clear
+  values that go with them, and two times.
+- Seven new tests, including one that runs the day 4 cascade with protection on
+  every period and checks that a healthy run stays quiet.
+- Three red proofs: no latch, a stall trip on the first period, and no
+  undervoltage hysteresis.
+
+## Cut or assumed on day 5
+
+- `protect_tripped` is a flag. No code stops the PWM, because there is no top
+  level drive loop yet. That loop, with the fault reaction, is day 6.
+- Every threshold is `ASSUMED`. The 6 A trip is one amp above the 5 A current
+  limit, the bus values sit under the 40 V of the FETs, the 90 C is under the
+  125 C rating, and the 50 rpm is a twentieth of the top speed. A datasheet
+  changes all of them.
+- Overcurrent is the measured phase current, so a shorted gate, a desaturation
+  event and an open phase are outside this test. No gate driver fault input is
+  modelled.
+- The model holds the NTC at 25 C. The trip and clear values are tested by hand,
+  and the thermal time constant of a real board is not modelled at all.
+- The stall test trusts the caller's full current flag. There is no separate
+  check that the current really reached the limit.
+- The overcurrent time of 1 ms is a compromise: long enough to reject a noise
+  spike, short enough to act. A hard short can pass the 6 A trip many times over
+  inside that millisecond, and this model cannot say whether the switches live.
 
 ## Day 4, what this day does
 

@@ -6,11 +6,11 @@ implements the same header over a plant model. The loop that the tests exercise 
 the laptop is the loop that will be flashed, which is why this repo can be
 complete before any part arrives.
 
-**Status: day 4 of 7. Software only. No board, no motor, no parts bought.**
+**Status: day 5 of 7. Software only. No board, no motor, no parts bought.**
 
 ## Results, as measured
 
-From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-12, with
+From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-13, with
 gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 [docs/results.md](docs/results.md).
 
@@ -35,7 +35,14 @@ gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 | Position move, 0.60 rad electrical | final error 0.0001 rad mechanical, peak 0.6003 rad | `position_loop_holds_an_angle` |
 | Position error across the wrap | -0.0708 rad mechanical, not 1.5 | `position_takes_the_short_way_round` |
 | Tune tool, speed and position loops | crossover 101.0 and 19.6 Hz, margin 64.0 and 77.1 deg | `python3 tools/tune.py` |
-| Test entries | 30 pass: 28 unit tests, the header check and the tuning check | `ctest --preset dev` |
+| Overcurrent, 7 A peak on a 6.0 A limit | latched on period 20, which is 1.0 ms, not at 19 | `protect_trips_on_overcurrent` |
+| Overvoltage, 24.0 V trip and 22.8 V clear | 25.0 V trips, 23.0 V holds it, 22.5 V clears | `protect_trips_on_overvoltage` |
+| Undervoltage, 16.0 V trip and 17.5 V clear | 15.0 V trips, 17.0 V holds it, 18.0 V clears | `protect_trips_on_undervoltage` |
+| Overtemperature, 90 C trip and 75 C clear | 95 C trips, 80 C holds it, 70 C clears | `protect_trips_on_overtemperature` |
+| Stall, 10 rpm at full current demand | latched after 200 ms, not at 199 ms | `protect_trips_on_stall` |
+| Latch, 1000 ms at 0 A after a trip | latched 0x01, present 0x00, clear refused at 25.0 V | `protect_latch_holds_until_clear` |
+| 1000 rpm step then 0.02 N m of load, protection on each period | peak phase current 4.54 A of 6.0, no trip | `protect_holds_a_normal_run` |
+| Test entries | 37 pass: 35 unit tests, the header check and the tuning check | `ctest --preset dev` |
 
 Day 2 showed that the sampling instant is not the main error term here. Day 3
 shows the closed loop: dead time costs 0.0271 A rms at 2 A when the loop cannot
@@ -48,6 +55,14 @@ emf of phase a is now minus the sine of the angle, and the torque carries the
 same sign, so the energy balance still holds. The day 3 residuals re-measured at
 this commit are 0.0049 A rms instead of 0.0043 A and 0.9999 A instead of
 1.0001 A.
+
+Day 5 puts a limit and a latch around the drive. Five conditions, ten parameter
+entries, and one rule that matters more than any threshold: a condition that has
+tripped stays tripped until the caller clears it, and a clear is refused while
+the condition is still raised. The first version cleared no overcurrent at all,
+so one trip would have kept the drive off until a power cycle. The latch test
+found that before the commit. A healthy run at full current peaks at 4.54 A,
+which is 0.76 of the 6.0 A trip.
 
 ## Architecture
 
@@ -81,6 +96,7 @@ this commit are 0.0049 A rms instead of 0.0043 A and 0.9999 A instead of
                                                         | tests/test_hall.c   |
                                                         | tests/test_speed.c  |
                                                         | tests/test_position |
+                                                        | tests/test_protect  |
                                                         | one ctest per test  |
                                                         +---------------------+
 ```
@@ -105,9 +121,9 @@ about a constant.
 
 The firmware size job needs `arm-none-eabi-gcc` and `libnewlib-arm-none-eabi`,
 which carries the target C headers. It builds for cortex-m4 at -O2 and adds up
-the per-function `.text` sections. The six firmware files total 3392 bytes of a
-32768 byte budget: `current_loop.c` 1020, `svm.c` 748, `shunt.c` 656,
-`speed_loop.c` 400, `position_loop.c` 336, `hall.c` 232.
+the per-function `.text` sections. The seven firmware files total 3916 bytes of
+a 32768 byte budget: `current_loop.c` 1020, `svm.c` 748, `shunt.c` 656,
+`protect.c` 524, `speed_loop.c` 400, `position_loop.c` 336, `hall.c` 232.
 
 `tools/tune.py` reads the same parameter file and prints the three sets of
 gains, the predicted crossover and the phase margin. It models the inner loop as
@@ -146,14 +162,15 @@ bands are not separated or a margin leaves 45 to 90 degrees.
   pattern around it.
 - The halls give a 60 degree sector, so their angle is not good enough for the
   current loop. The loop uses the encoder; the halls are the sector check.
-- The 5 A current limit in `params/motor.json` is not enforced. Protection is
-  day 5.
+- Protection is a latch and a flag. Nothing switches the PWM off yet, because
+  there is no top level drive loop; that loop is day 6. Every protection limit
+  is `ASSUMED`, and the current test is the measured phase current, so a shorted
+  gate is outside it.
 - Every motor number is `ASSUMED`. The datasheet is still needed, and
   `params/motor.json` says which value is which.
 - One motor, one board, halls plus an encoder. No sensorless, no field weakening.
 
 ## What I would add next
 
-Day 5: protection. Overcurrent, overvoltage, undervoltage, overtemperature and
-stall, each with a threshold in the parameter file, a fault latch and a way for
-a test to trip it.
+Day 6: a top level drive loop that reads the fault latch and stops the PWM, plus
+telemetry, a recorder and replay.
