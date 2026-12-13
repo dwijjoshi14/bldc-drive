@@ -28,6 +28,7 @@ add_library(bldc_firmware STATIC
   firmware/hall.c
   firmware/speed_loop.c
   firmware/position_loop.c
+  firmware/protect.c
 )
 target_include_directories(bldc_firmware PUBLIC firmware)
 target_link_libraries(bldc_firmware PUBLIC bldc_warnings m)
@@ -49,6 +50,7 @@ add_executable(bldc_tests
   tests/test_hall.c
   tests/test_speed.c
   tests/test_position.c
+  tests/test_protect.c
 )
 target_link_libraries(bldc_tests PRIVATE bldc_sim bldc_warnings)
 
@@ -82,6 +84,13 @@ set(BLDC_TESTS
   speed_measurement_wraps_at_the_turn
   position_loop_holds_an_angle
   position_takes_the_short_way_round
+  protect_trips_on_overcurrent
+  protect_trips_on_overvoltage
+  protect_trips_on_undervoltage
+  protect_trips_on_overtemperature
+  protect_trips_on_stall
+  protect_latch_holds_until_clear
+  protect_holds_a_normal_run
 )
 foreach(test_name IN LISTS BLDC_TESTS)
   add_test(NAME ${test_name} COMMAND bldc_tests ${test_name})

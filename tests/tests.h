@@ -85,4 +85,13 @@ int speed_measurement_wraps_at_the_turn(void);
 int position_loop_holds_an_angle(void);
 int position_takes_the_short_way_round(void);
 
+/* tests/test_protect.c */
+int protect_trips_on_overcurrent(void);
+int protect_trips_on_overvoltage(void);
+int protect_trips_on_undervoltage(void);
+int protect_trips_on_overtemperature(void);
+int protect_trips_on_stall(void);
+int protect_latch_holds_until_clear(void);
+int protect_holds_a_normal_run(void);
+
 #endif /* BLDC_TESTS_H */
