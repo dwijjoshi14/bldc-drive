@@ -64,4 +64,34 @@
 /* Hz. Source: plan, 20 kHz current loop */
 #define PWM_HZ (20000)
 
+/* A. Source: ASSUMED, one amp above the 5 A limit, well under the 40 A peak of the board */
+#define PROTECT_OVERCURRENT_A (6.0f)
+
+/* ms. Source: ASSUMED, about 20 periods at 20 kHz, so one noisy sample does not trip */
+#define PROTECT_OVERCURRENT_MS (1)
+
+/* V. Source: ASSUMED, above the 22.2 V fully charged pack and under the 40 V of the FETs */
+#define PROTECT_OVERVOLTAGE_V (24.0f)
+
+/* V. Source: ASSUMED, 1.2 V of hysteresis */
+#define PROTECT_OVERVOLTAGE_CLEAR_V (22.8f)
+
+/* V. Source: ASSUMED, sag that a 4S pack or a 19.5 V brick should never reach */
+#define PROTECT_UNDERVOLTAGE_V (16.0f)
+
+/* V. Source: ASSUMED, 1.5 V of hysteresis */
+#define PROTECT_UNDERVOLTAGE_CLEAR_V (17.5f)
+
+/* C. Source: ASSUMED, board NTC, below the 125 C rating of the parts */
+#define PROTECT_OVERTEMP_C (90.0f)
+
+/* C. Source: ASSUMED, 15 C of hysteresis */
+#define PROTECT_OVERTEMP_CLEAR_C (75.0f)
+
+/* rpm. Source: ASSUMED, 5 percent of the 1000 rpm test point */
+#define PROTECT_STALL_RPM (50)
+
+/* ms. Source: ASSUMED, longer than the 80 ms the drive needs to reach 1000 rpm from rest */
+#define PROTECT_STALL_MS (200)
+
 #endif /* BLDC_PARAMS_H */

@@ -97,6 +97,56 @@
       "value": 20000,
       "unit": "Hz",
       "source": "plan, 20 kHz current loop"
+    },
+    "PROTECT_OVERCURRENT_A": {
+      "value": 6.0,
+      "unit": "A",
+      "source": "ASSUMED, one amp above the 5 A limit, well under the 40 A peak of the board"
+    },
+    "PROTECT_OVERCURRENT_MS": {
+      "value": 1,
+      "unit": "ms",
+      "source": "ASSUMED, about 20 periods at 20 kHz, so one noisy sample does not trip"
+    },
+    "PROTECT_OVERVOLTAGE_V": {
+      "value": 24.0,
+      "unit": "V",
+      "source": "ASSUMED, above the 22.2 V fully charged pack and under the 40 V of the FETs"
+    },
+    "PROTECT_OVERVOLTAGE_CLEAR_V": {
+      "value": 22.8,
+      "unit": "V",
+      "source": "ASSUMED, 1.2 V of hysteresis"
+    },
+    "PROTECT_UNDERVOLTAGE_V": {
+      "value": 16.0,
+      "unit": "V",
+      "source": "ASSUMED, sag that a 4S pack or a 19.5 V brick should never reach"
+    },
+    "PROTECT_UNDERVOLTAGE_CLEAR_V": {
+      "value": 17.5,
+      "unit": "V",
+      "source": "ASSUMED, 1.5 V of hysteresis"
+    },
+    "PROTECT_OVERTEMP_C": {
+      "value": 90.0,
+      "unit": "C",
+      "source": "ASSUMED, board NTC, below the 125 C rating of the parts"
+    },
+    "PROTECT_OVERTEMP_CLEAR_C": {
+      "value": 75.0,
+      "unit": "C",
+      "source": "ASSUMED, 15 C of hysteresis"
+    },
+    "PROTECT_STALL_RPM": {
+      "value": 50,
+      "unit": "rpm",
+      "source": "ASSUMED, 5 percent of the 1000 rpm test point"
+    },
+    "PROTECT_STALL_MS": {
+      "value": 200,
+      "unit": "ms",
+      "source": "ASSUMED, longer than the 80 ms the drive needs to reach 1000 rpm from rest"
     }
   }
 }
