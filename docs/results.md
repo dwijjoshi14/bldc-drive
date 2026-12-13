@@ -350,3 +350,94 @@ the current limit is active, and dropping the wrap of the position error.
 - The torque constant, the inertia and the viscous term are the same numbers in
   the loop and in the plant. A wrong inertia scales kp and leaves the loop
   stable, and this model cannot show how far wrong it can be.
+
+## 2026-12-13, commit 1ece3cc, day 5
+
+Command:
+
+```
+cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
+```
+
+Result: 37 of 37 entries pass, on the `dev` preset and on the `asan` preset.
+Thirty-five are unit tests, one is the parameter header check, one is the
+tuning check. Day 5 adds seven tests.
+
+| Check | Measured | Expected | Note |
+| --- | --- | --- | --- |
+| 7 A peak on a 6.0 A overcurrent limit | not tripped at 19 periods, latched 0x01 on period 20 | 1 ms at 20 kHz is 20 periods | one period over the limit is not enough |
+| 5 A peak for 200 ms | no trip | the 5 A current limit is 1 A under the trip | the two numbers are separate on purpose |
+| 25.0 V bus | latched 0x02 at once | 24.0 V trip | overvoltage is a comparison, not a time |
+| 23.0 V after that trip | present 0x02, clear refused | clear value 22.8 V | the 1.2 V gap holds the fault |
+| 15.0 V bus | latched 0x04 at once | 16.0 V trip | - |
+| 17.0 V after that trip | present 0x04, clear refused | clear value 17.5 V | 1.5 V of hysteresis |
+| 95 C board | latched 0x08 | 90 C trip | the model holds the NTC at 25 C otherwise |
+| 80 C after that trip | present 0x08, clear refused | clear value 75 C | 15 C of hysteresis |
+| 10 rpm at full current demand | latched 0x10 after 4000 periods, not at 3999 | 200 ms at 20 kHz | the stall time is 200 ms |
+| 1000 rpm at full demand for 400 ms | no trip | - | an acceleration is not a stall |
+| Standstill with no demand for 400 ms | no trip | - | idle is not a stall |
+| Latch after a trip and 1000 ms at 0 A | latched 0x01, present 0x00 | the latch holds | the condition went away, the latch did not |
+| `protect_clear` with a 25.0 V bus | returned 0, latched 0x02 | refuse while a condition is raised | clearing a latch does not make the drive safe |
+| 1000 rpm step then 0.02 N m of load, protection on each period | peak phase current 4.54 A of 6.0, peak demand 5.00 A, peak 1031.6 rpm, 7 limited ticks, latched 0x00 | no trip | a healthy run stays quiet |
+
+Firmware size, same date, from `bash tools/firmware_size.sh` with
+arm-none-eabi-gcc 13.3.1 for cortex-m4 at -O2: `current_loop.c` 1020 bytes,
+`svm.c` 748, `shunt.c` 656, `protect.c` 524, `speed_loop.c` 400,
+`position_loop.c` 336, `hall.c` 232, total 3916 bytes of a 32768 byte budget.
+
+### The fault the latch test found
+
+The first `firmware/protect.c` raised the overcurrent bit and never took it down.
+The condition cleared when the current fell back, but `present` kept the bit, so
+`protect_clear` refused for ever and an overcurrent would have kept the drive
+off until a power cycle. Stall had the same fault. `protect_latch_holds_until_clear`
+failed on the first run:
+
+```
+after a trip and 1000 ms of 0 A: latched 0x01, present 0x01
+FAIL tests/test_protect.c:241: protect_present(&p) == (uint32_t)PROTECT_NONE
+```
+
+Now both time based conditions drop the bit when the measurement returns, and
+the latch still holds. The next run passed, and the stall test checks the same
+reset path.
+
+### The red proofs for day 5
+
+Three lines were changed on purpose and each one made a day 5 test fail. Output
+from the working copy at the commit above:
+
+```
+after a trip and 1000 ms of 0 A: latched 0x00, present 0x00
+FAIL tests/test_protect.c:246: protect_latched(&p) == (uint32_t)PROTECT_OVERCURRENT
+
+FAIL tests/test_protect.c:192: !protect_tripped(&p)
+
+undervoltage: tripped at 15.0 V, 17.0 V is inside the 17.5 V clear band, present 0x00
+FAIL tests/test_protect.c:143: protect_present(&p) == (uint32_t)PROTECT_UNDERVOLTAGE
+```
+
+The three changes were `latched = present` instead of `latched |= present`, a
+stall trip on the first period instead of after `PROTECT_STALL_MS`, and an
+undervoltage clear at the trip value instead of at `PROTECT_UNDERVOLTAGE_CLEAR_V`.
+
+### What this block does not show
+
+- No hardware. No flash, no spin and no gate ever switched off. `protect_tripped`
+  is a flag. There is no top level drive loop yet, so nothing in this repo reads
+  the flag and stops the PWM. That loop is day 6.
+- Every threshold is `ASSUMED`. The 6 A trip, the 24 V and 16 V bus values, the
+  90 C and the 50 rpm are limits for a board that is not bought, against a
+  motor whose datasheet has not arrived.
+- The overcurrent is the measured phase current. A gate that is shorted, a
+  bridge that is desaturated or a phase that is open gives its own signature,
+  and none of them is tested here.
+- The temperature in the plant is a constant 25 C. The protection code is tested
+  with 95 C and 80 C passed by hand, so the NTC path on a real board and its
+  thermal time constant are untested.
+- The stall test trusts the caller's `demand_at_limit`. A wrong flag gives a
+  wrong result, and no test can see that.
+- The 1 ms overcurrent time is 20 periods at 20 kHz. A hard short can push the
+  current far past the trip inside that time, and this model cannot show
+  whether the switches survive it. Desaturation is the usual answer, and it is
+  not here.
