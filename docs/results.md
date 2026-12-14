@@ -441,3 +441,97 @@ undervoltage clear at the trip value instead of at `PROTECT_UNDERVOLTAGE_CLEAR_V
   current far past the trip inside that time, and this model cannot show
   whether the switches survive it. Desaturation is the usual answer, and it is
   not here.
+
+## 2026-12-14, commit 2e78635, day 6
+
+Command:
+
+```
+cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
+```
+
+Result: 43 of 43 entries pass, on the `dev` preset and on the `asan` preset.
+Forty-one are unit tests, one is the parameter header check, one is the tuning
+check. Day 6 adds six tests.
+
+| Check | Measured | Expected | Note |
+| --- | --- | --- | --- |
+| 1000 rpm through the drive, 400 periods from 60 ms | mean 999.77 rpm, worst error 9.62 rpm | 1000 rpm | the day 4 number holds with protection in the path |
+| Recorder, 100 periods at 1000 rpm | 100 records, 0 dropped, the first at 0 rpm | one record per period | the first record is the period before the plant moves |
+| Newest record against the drive | speed 979 rpm against 979.27, iq within 2 mA, duty within 1 per mille, bus 19.50 V, 25.0 C | the same numbers | the record is integers: mA, 0.01 V, 0.1 C, per mille |
+| Locked rotor, 8 A demanded on a 6.0 A trip | overcurrent latched on period 27, duties 0.500, outputs off | the latch stops the drive | 20 periods over the trip, plus the rise into it |
+| 100 periods after that trip | peak phase current 0.000 A, still latched 0x01, still stopped | no drive | L/R is 1 ms, and the wait is 5 ms |
+| 25.0 V bus at 1000 rpm | latched 0x02 on the next period, outputs off | 24.0 V trip | one period, not a time |
+| The brake for 50 periods after that | peak current 7.17 A, the latch becomes 0x03 | - | the model brakes, so the back emf drives a fault current |
+| `drive_clear` at 25.0 V | returned 0, mode fault, outputs off | a clear needs the condition gone | - |
+| `drive_clear` at 19.5 V | returned 1, mode idle, outputs off | a clear never restarts | `drive_start` is the way back |
+| Replay of that trip | 28 records, first fault record 27, bits 0x01, peak current 6798 mA | the period the drive stopped on | the record before it is clean |
+| Ring, 6 records into 4 slots | 4 held, 2 dropped, oldest 20 rpm, newest 50 rpm | the newest is kept | index 0 is the oldest |
+
+Firmware size, same date, from `bash tools/firmware_size.sh` with
+arm-none-eabi-gcc 13.3.1 for cortex-m4 at -O2: `drive.c` 1440 bytes,
+`telemetry.c` 1376, `current_loop.c` 1020, `svm.c` 748, `shunt.c` 656,
+`protect.c` 524, `speed_loop.c` 400, `position_loop.c` 336, `hall.c` 232, total
+6732 bytes of a 32768 byte budget. The recorder is not code: 128 records of 24
+bytes is 3072 bytes of RAM, of the 32 kB the part has.
+
+### The fault stop is a brake, and that is a second fault
+
+The drive stops by zeroing the vector and disabling the outputs. In the model a
+disabled output means all three low sides on, so the phases are shorted through
+the low side switches. A shaft still turning at 1000 rpm then drives its back emf
+into that short: the current peaks at 7.17 A, past the 6.0 A trip, and protection
+latches the overcurrent on top of the overvoltage. Both bits stay until a clear.
+
+That number is not a bug in the fault path. It is what the brake does, and it is
+the reason a real drive usually coasts on a fault or uses a brake resistor and a
+controlled ramp down. The model has one stop, and the test states it.
+
+### The red proofs for day 6
+
+Three lines were changed on purpose and each one made a day 6 test fail. Output
+from the working copy at the commit above:
+
+```
+locked rotor, 8.0 A demand: tripped on period 4294967295 with 0x00, mode 1, PWM 1, duties 0.500 0.634 0.366
+FAIL tests/test_drive.c:234: k < 2000u
+
+100 periods: 100 records, first speed 0 rpm, last speed 810 rpm (drive 979.27 rpm), last iq 3.695 A
+FAIL tests/test_drive.c:177: first->mode == (uint8_t)DRIVE_RUNNING
+
+trip on period 27: 28 records, first fault record 65535, bits 0x00, peak current 6798 mA, peak speed 0 rpm
+FAIL tests/test_drive.c:377: summary.first_fault_index == (uint16_t)trip_period
+```
+
+The three changes were the drive ignoring the return of `protect_step`, the
+recorder reading its oldest record from the next free slot, and the replay
+ignoring the fault bits.
+
+### One red commit in the middle of the day
+
+`abb0b7e` changes `firmware/params.h` and `firmware/hal.h` without
+`params/motor.json` and `sim/hal_sim.c`, which arrive in `923133c`. That commit
+is red on both jobs: the header check fails, and the simulator does not
+implement `hal_pwm_enable`. The next commit is green, and the head of the day is
+green on all three jobs. The hole comes from sending the day to the remote in
+steps, not from the code: the local history was made in one pass and never had
+it.
+
+### What this block does not show
+
+- No hardware. No flash, no spin, no gate driver and no measurement. The recorder
+  has never seen a real sampling instant.
+- The drive runs a speed reference. There is no position mode, so the day 4
+  position loop has no top level caller.
+- The fault stop is a brake in the model. Coasting, a brake resistor and a ramp
+  down are not modelled, and the 7.17 A brake current is the model's answer, not
+  a bench number.
+- The recorder holds 128 records, 6.4 ms. A slow fault overwrites the start of
+  its own window, and only the drop count says so.
+- The record keeps 1 mA, 0.01 V, 0.1 C and 0.001 of a duty, and nothing sends it
+  out. There is no serial link, no host tool and no stop on a debugger.
+- The drive sees a fault one period after the current rises, because the current
+  of the period is the only one there is. A gate that fails inside that period
+  still gets one duty.
+- Protection compares the measured current with no filter. A real board needs
+  one, and the 1 ms overcurrent hold is what stands in for it here.
