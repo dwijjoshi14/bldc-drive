@@ -511,9 +511,12 @@ ignoring the fault bits.
 
 `abb0b7e` changes `firmware/params.h` and `firmware/hal.h` without
 `params/motor.json` and `sim/hal_sim.c`, which arrive in `923133c`. That commit
-is red on both jobs: the header check fails, and the simulator does not
-implement `hal_pwm_enable`. The next commit is green, and the head of the day is
-green on all three jobs. The hole comes from sending the day to the remote in
+is red on the two build and test jobs and green on the size job. The build
+passes and the failure is in the test step: `params_header_in_sync` fails,
+because the header has `TELEMETRY_RECORDS` and the parameter file does not. The
+simulator also has no `hal_pwm_enable` at that commit, but nothing calls it yet,
+so nothing links against it. The next commit is green, and the head of the day
+is green on all three jobs. The hole comes from sending the day to the remote in
 steps, not from the code: the local history was made in one pass and never had
 it.
 
