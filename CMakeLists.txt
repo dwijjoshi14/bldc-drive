@@ -29,6 +29,8 @@ add_library(bldc_firmware STATIC
   firmware/speed_loop.c
   firmware/position_loop.c
   firmware/protect.c
+  firmware/telemetry.c
+  firmware/drive.c
 )
 target_include_directories(bldc_firmware PUBLIC firmware)
 target_link_libraries(bldc_firmware PUBLIC bldc_warnings m)
@@ -51,6 +53,7 @@ add_executable(bldc_tests
   tests/test_speed.c
   tests/test_position.c
   tests/test_protect.c
+  tests/test_drive.c
 )
 target_link_libraries(bldc_tests PRIVATE bldc_sim bldc_warnings)
 
@@ -91,6 +94,12 @@ set(BLDC_TESTS
   protect_trips_on_stall
   protect_latch_holds_until_clear
   protect_holds_a_normal_run
+  drive_runs_a_speed_reference
+  drive_records_every_period
+  drive_stops_the_pwm_on_a_fault
+  drive_holds_the_pwm_off_while_the_fault_is_present
+  drive_replay_reproduces_the_trip
+  drive_recorder_ring_keeps_the_newest
 )
 foreach(test_name IN LISTS BLDC_TESTS)
   add_test(NAME ${test_name} COMMAND bldc_tests ${test_name})

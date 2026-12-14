@@ -94,4 +94,12 @@ int protect_trips_on_stall(void);
 int protect_latch_holds_until_clear(void);
 int protect_holds_a_normal_run(void);
 
+/* tests/test_drive.c */
+int drive_runs_a_speed_reference(void);
+int drive_records_every_period(void);
+int drive_stops_the_pwm_on_a_fault(void);
+int drive_holds_the_pwm_off_while_the_fault_is_present(void);
+int drive_replay_reproduces_the_trip(void);
+int drive_recorder_ring_keeps_the_newest(void);
+
 #endif /* BLDC_TESTS_H */

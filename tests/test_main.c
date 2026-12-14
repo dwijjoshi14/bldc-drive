@@ -5,8 +5,8 @@
  * Run one:      ./bldc_tests svm_round_trip_volt_seconds
  *
  * The tests live in test_plant.c, test_svm.c, test_sampling.c, test_loop.c,
- * test_shunt.c, test_hall.c, test_speed.c, test_position.c and test_protect.c.
- * This file holds the list and the runner.
+ * test_shunt.c, test_hall.c, test_speed.c, test_position.c, test_protect.c and
+ * test_drive.c. This file holds the list and the runner.
  */
 #include <stddef.h>
 #include <stdio.h>
@@ -55,6 +55,14 @@ static const test_case TESTS[] = {
     {"protect_trips_on_stall", protect_trips_on_stall},
     {"protect_latch_holds_until_clear", protect_latch_holds_until_clear},
     {"protect_holds_a_normal_run", protect_holds_a_normal_run},
+    {"drive_runs_a_speed_reference", drive_runs_a_speed_reference},
+    {"drive_records_every_period", drive_records_every_period},
+    {"drive_stops_the_pwm_on_a_fault", drive_stops_the_pwm_on_a_fault},
+    {"drive_holds_the_pwm_off_while_the_fault_is_present",
+     drive_holds_the_pwm_off_while_the_fault_is_present},
+    {"drive_replay_reproduces_the_trip", drive_replay_reproduces_the_trip},
+    {"drive_recorder_ring_keeps_the_newest",
+     drive_recorder_ring_keeps_the_newest},
 };
 
 static const size_t TEST_COUNT = sizeof(TESTS) / sizeof(TESTS[0]);
