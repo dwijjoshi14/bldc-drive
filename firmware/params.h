@@ -94,4 +94,7 @@
 /* ms. Source: ASSUMED, longer than the 80 ms the drive needs to reach 1000 rpm from rest */
 #define PROTECT_STALL_MS (200)
 
+/* records. Source: plan, 6.4 ms of 20 kHz records, which is 3 kB of the 32 kB of RAM */
+#define TELEMETRY_RECORDS (128)
+
 #endif /* BLDC_PARAMS_H */

@@ -20,8 +20,22 @@ void hal_init(void);
 /*
  * Set the three high side duties, 0.0 to 1.0, one per phase.
  * Values outside the range are clamped. 20 kHz, centre aligned.
+ * The duties are held while the outputs are disabled.
  */
 void hal_pwm_set(float duty_a, float duty_b, float duty_c);
+
+/*
+ * Enable or disable the three outputs.
+ *
+ * Disabled stops the PWM: the target turns the timer off and holds the gate
+ * driver inputs low. The simulator treats a disabled output as all three low
+ * sides on, which is the brake: no applied voltage, and the phase currents
+ * decay through R and L. A real port chooses between coast and brake, and this
+ * model does the brake.
+ *
+ * The drive disables the outputs on any fault and enables them in drive_start.
+ */
+void hal_pwm_enable(bool on);
 
 /* Phase currents in A. Positive is into the motor. */
 void hal_read_currents(float *ia, float *ib, float *ic);

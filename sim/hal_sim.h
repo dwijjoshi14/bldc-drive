@@ -22,6 +22,7 @@ typedef struct {
      * low side was off at that instant. */
     float shunt_a, shunt_b, shunt_c;
     uint8_t halls;      /* 1 to 6, the last hall state */
+    bool pwm_enabled;   /* false: all three low sides on, the brake */
     uint32_t time_us;
 } sim_state_t;
 
@@ -81,6 +82,9 @@ void sim_set_dead_time_ns(uint32_t ns);
 
 /* Latch the phase currents at the centre or at the edge of the period. */
 void sim_set_sample_point(sim_sample_point_t point);
+
+/* The output state that hal_pwm_enable set. */
+bool sim_pwm_enabled(void);
 
 /* Copy the plant state, including the applied and dead time phase voltages. */
 sim_state_t sim_get_state(void);
