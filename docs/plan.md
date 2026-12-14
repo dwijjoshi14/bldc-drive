@@ -12,8 +12,49 @@ before the plant exists: that run is red on purpose, and
 | 3 | current loop, three shunt reconstruction, hall angle | done |
 | 4 | speed and position loops, `tools/tune.py` | done |
 | 5 | protection: overcurrent, overvoltage, undervoltage, overtemperature, stall | done |
-| 6 | telemetry, recorder, replay | not started |
+| 6 | drive loop and fault stop, telemetry, recorder, replay | done |
 | 7 | bring up document, results, package, tag `v1.0.0-software` | not started |
+
+## Day 6, what this day does
+
+- `firmware/drive.c` is the top level, one step per PWM period. It reads the
+  currents and the angle, runs the speed loop on its tick, asks protection, and
+  runs the current loop only when nothing has tripped. It is the only firmware
+  file that switches the outputs.
+- A fault stops the drive: the vector goes to zero, `hal_pwm_enable(false)`
+  disables the outputs, and the mode becomes `DRIVE_FAULT`. The current loop does
+  not run in that period, so the last duty is the one from the period before.
+- `firmware/hal.h` gains `hal_pwm_enable`. The simulator holds all three legs low
+  when the outputs are disabled, which is the brake, and a turning shaft drives a
+  current through the low sides.
+- The drive never clears its own latch. `drive_clear` stops the outputs, samples
+  the conditions and clears only when none is raised; it leaves the drive idle.
+  `drive_start` is the only way back, and it samples first, so a bus that is
+  still high refuses the start.
+- `firmware/telemetry.c` is a 24 byte record of integers, a ring buffer over
+  storage the caller owns, and a replay that walks the window oldest first and
+  reports the first and last record with a fault bit, the bits, and the peak
+  current and speed.
+- One new parameter, `TELEMETRY_RECORDS` 128, through `params/motor.json`. That is
+  6.4 ms of records and 3072 bytes of RAM.
+- Six new tests, and three red proofs: the drive ignoring the latch, the recorder
+  reading its oldest record from the wrong slot, and the replay ignoring the
+  fault bits.
+
+## Cut or assumed on day 6
+
+- No position mode. The drive runs a speed reference, and the position loop stays
+  a module with its own tests.
+- The brake is a model choice. A real port chooses between coast and brake, and
+  the brake current here passes the 6.0 A trip at 1000 rpm.
+- The recorder is 128 records, 6.4 ms. A slow fault overwrites the start of its
+  own window, and the drop count is the only sign.
+- The records are integers, so 1 mA, 0.01 V, 0.1 C and 0.001 of a duty. Nothing
+  sends them: there is no serial link, no host tool and no stop on a debugger.
+- The fault reaction is one period late, and there is no gate driver fault input,
+  no desaturation and no watchdog.
+- Protection sees the measured current with no filter. A real board needs one,
+  and the 1 ms overcurrent hold is what stands in for it here.
 
 ## Day 5, what this day does
 
@@ -45,8 +86,8 @@ before the plant exists: that run is red on purpose, and
 
 ## Cut or assumed on day 5
 
-- `protect_tripped` is a flag. No code stops the PWM, because there is no top
-  level drive loop yet. That loop, with the fault reaction, is day 6.
+- `protect_tripped` was a flag on day 5. No code stopped the PWM, because the
+  top level drive loop arrived on day 6.
 - Every threshold is `ASSUMED`. The 6 A trip is one amp above the 5 A current
   limit, the bus values sit under the 40 V of the FETs, the 90 C is under the
   125 C rating, and the 50 rpm is a twentieth of the top speed. A datasheet

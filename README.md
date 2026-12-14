@@ -6,11 +6,11 @@ implements the same header over a plant model. The loop that the tests exercise 
 the laptop is the loop that will be flashed, which is why this repo can be
 complete before any part arrives.
 
-**Status: day 5 of 7. Software only. No board, no motor, no parts bought.**
+**Status: day 6 of 7. Software only. No board, no motor, no parts bought.**
 
 ## Results, as measured
 
-From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-13, with
+From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-14, with
 gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 [docs/results.md](docs/results.md).
 
@@ -42,7 +42,16 @@ gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 | Stall, 10 rpm at full current demand | latched after 200 ms, not at 199 ms | `protect_trips_on_stall` |
 | Latch, 1000 ms at 0 A after a trip | latched 0x01, present 0x00, clear refused at 25.0 V | `protect_latch_holds_until_clear` |
 | 1000 rpm step then 0.02 N m of load, protection on each period | peak phase current 4.54 A of 6.0, no trip | `protect_holds_a_normal_run` |
-| Test entries | 37 pass: 35 unit tests, the header check and the tuning check | `ctest --preset dev` |
+| Drive step, 1000 rpm, 400 periods from 60 ms | mean 999.77 rpm, worst error 9.62 rpm | `drive_runs_a_speed_reference` |
+| Recorder, 100 periods at 1000 rpm | 100 records, none dropped, the first at 0 rpm and the last at 979 with the drive at 979.27 | `drive_records_every_period` |
+| Locked rotor, 8 A demanded on a 6.0 A trip | overcurrent on period 27, duties 0.500, outputs off | `drive_stops_the_pwm_on_a_fault` |
+| 100 periods after that trip | peak phase current 0.000 A, still latched | `drive_stops_the_pwm_on_a_fault` |
+| 25.0 V bus at 1000 rpm | latched 0x02 in one period, outputs off | `drive_holds_the_pwm_off_while_the_fault_is_present` |
+| The brake for 50 periods after that | peak current 7.17 A, the latch becomes 0x03 | `drive_holds_the_pwm_off_while_the_fault_is_present` |
+| Clear at 25.0 V, then at 19.5 V | refused, then allowed, and the drive is idle | `drive_holds_the_pwm_off_while_the_fault_is_present` |
+| Replay of that trip | 28 records, first fault record 27, bits 0x01, peak current 6798 mA | `drive_replay_reproduces_the_trip` |
+| Recorder ring, 6 records into 4 slots | 4 held, 2 dropped, oldest 20 rpm, newest 50 rpm | `drive_recorder_ring_keeps_the_newest` |
+| Test entries | 43 pass: 41 unit tests, the header check and the tuning check | `ctest --preset dev` |
 
 Day 2 showed that the sampling instant is not the main error term here. Day 3
 shows the closed loop: dead time costs 0.0271 A rms at 2 A when the loop cannot
@@ -64,6 +73,20 @@ so one trip would have kept the drive off until a power cycle. The latch test
 found that before the commit. A healthy run at full current peaks at 4.54 A,
 which is 0.76 of the 6.0 A trip.
 
+Day 6 closes the loop around the whole thing. One top level step per period
+reads the sensors, runs the speed loop on its tick, asks protection, and runs the
+current loop only when nothing has tripped. A latch now acts: the vector goes to
+zero, `hal_pwm_enable(false)` disables the outputs, and the drive stays stopped
+until a clear that is refused while any condition is still raised. Every period
+also leaves a 24 byte record, and a ring of 128 records is replayed to say when
+the fault came.
+
+The fault stop is a brake in the model: a disabled output holds all three low
+sides on and shorts the phases. A shaft still turning at 1000 rpm then drives
+7.17 A through them, past the 6.0 A trip, so a second fault latches. That is what
+a brake does, and it is the first thing a bench run has to answer for: coast,
+brake resistor or ramp down is a decision for the board.
+
 ## Architecture
 
 ```
@@ -76,6 +99,8 @@ which is 0.76 of the 6.0 A trip.
                         | speed loop 2 kHz, PI on the q axis    |  day 4
                         | position loop, P on the angle         |  day 4
                         | protection                            |  day 5
+                        | telemetry: record, ring, replay        |  day 6
+                        | drive: one step, and the fault stop    |  day 6
                         +------------------+-------------------+
                                            | hal.h
                     +----------------------+----------------------+
@@ -97,6 +122,7 @@ which is 0.76 of the 6.0 A trip.
                                                         | tests/test_speed.c  |
                                                         | tests/test_position |
                                                         | tests/test_protect  |
+                                                        | tests/test_drive.c  |
                                                         | one ctest per test  |
                                                         +---------------------+
 ```
@@ -121,9 +147,11 @@ about a constant.
 
 The firmware size job needs `arm-none-eabi-gcc` and `libnewlib-arm-none-eabi`,
 which carries the target C headers. It builds for cortex-m4 at -O2 and adds up
-the per-function `.text` sections. The seven firmware files total 3916 bytes of
-a 32768 byte budget: `current_loop.c` 1020, `svm.c` 748, `shunt.c` 656,
-`protect.c` 524, `speed_loop.c` 400, `position_loop.c` 336, `hall.c` 232.
+the per-function `.text` sections. The nine firmware files total 6732 bytes of
+a 32768 byte budget: `drive.c` 1440, `telemetry.c` 1376, `current_loop.c` 1020,
+`svm.c` 748, `shunt.c` 656, `protect.c` 524, `speed_loop.c` 400,
+`position_loop.c` 336, `hall.c` 232. The recorder is not code: 128 records of 24
+bytes is 3072 bytes of the 32 kB of RAM.
 
 `tools/tune.py` reads the same parameter file and prints the three sets of
 gains, the predicted crossover and the phase margin. It models the inner loop as
@@ -162,15 +190,31 @@ bands are not separated or a margin leaves 45 to 90 degrees.
   pattern around it.
 - The halls give a 60 degree sector, so their angle is not good enough for the
   current loop. The loop uses the encoder; the halls are the sector check.
-- Protection is a latch and a flag. Nothing switches the PWM off yet, because
-  there is no top level drive loop; that loop is day 6. Every protection limit
-  is `ASSUMED`, and the current test is the measured phase current, so a shorted
-  gate is outside it.
+- Protection is a latch and a flag, and the drive makes the flag act: it zeroes
+  the vector and disables the outputs in the period it trips. Every protection
+  limit is `ASSUMED`, and the current test is the measured phase current, so a
+  shorted gate is outside it.
+- The fault stop is a brake. A disabled output is all three low sides on in the
+  model, so a shaft still turning drives a current through them: 7.17 A at
+  1000 rpm against the 6.0 A trip. Coasting, a brake resistor and a controlled
+  ramp down are not modelled, and the board has to choose one.
+- The drive runs a speed reference. The position loop is a module with its own
+  tests, and there is no position mode in the drive.
+- The recorder holds 128 records, which is 6.4 ms at 20 kHz and 3072 bytes of
+  RAM. A window that short overwrites itself during a slow fault, and only the
+  drop count says so. A record keeps 1 mA, 0.01 V, 0.1 C and 0.001 of a duty.
+- Nothing sends the records anywhere. The frame is the wire format, and there is
+  no serial link, no host tool and no stop on a debugger.
+- A fault is seen one period after the current rises, because the current of the
+  period is the only current there is. A gate that fails inside that period
+  still gets one duty. There is no gate driver fault input and no watchdog.
+- Protection compares the measured current with no filter. A real board needs
+  one, and the 1 ms overcurrent hold is what stands in for it here.
 - Every motor number is `ASSUMED`. The datasheet is still needed, and
   `params/motor.json` says which value is which.
 - One motor, one board, halls plus an encoder. No sensorless, no field weakening.
 
 ## What I would add next
 
-Day 6: a top level drive loop that reads the fault latch and stops the PWM, plus
-telemetry, a recorder and replay.
+Day 7: a bring-up document, the results, the package and the tag
+`v1.0.0-software`.
