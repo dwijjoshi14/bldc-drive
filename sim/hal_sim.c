@@ -10,6 +10,9 @@
  * sets the speed and the speed and position loops can close on it. The rotor
  * datum also changed: the back emf of phase a is minus the sine of the angle,
  * so a positive q axis current makes a positive torque.
+ * Day 6: a disabled output holds all three legs low, so the phases are shorted
+ * through the low side and the back emf drives a brake current. That is one of
+ * the two ways a real port can stop, and this model does the brake.
  *
  * Plant step: 0.1 us, forward Euler, ten steps per microsecond. L/R is 1 ms, so
  * the step is 10000 times smaller than the fastest electrical pole. A 0.1 us
@@ -95,10 +98,16 @@ static void plant_step(void)
     float high_b;
     float high_c;
 
+    /* A disabled output holds every leg low, so the phase voltage is zero and
+     * the current freewheels through the low side. */
+    const float duty_a = g.pwm_enabled ? g.duty_a : 0.0f;
+    const float duty_b = g.pwm_enabled ? g.duty_b : 0.0f;
+    const float duty_c = g.pwm_enabled ? g.duty_c : 0.0f;
+
     if (g_modulation == SIM_SWITCHING) {
-        const float sa = leg_state(g.duty_a, in_period);
-        const float sb = leg_state(g.duty_b, in_period);
-        const float sc = leg_state(g.duty_c, in_period);
+        const float sa = leg_state(duty_a, in_period);
+        const float sb = leg_state(duty_b, in_period);
+        const float sc = leg_state(duty_c, in_period);
         const float s_mean = (sa + sb + sc) / 3.0f;
         va = g.vbus * (sa - s_mean);
         vb = g.vbus * (sb - s_mean);
@@ -107,10 +116,10 @@ static void plant_step(void)
         high_b = sb;
         high_c = sc;
     } else {
-        const float d_mean = (g.duty_a + g.duty_b + g.duty_c) / 3.0f;
-        va = g.vbus * (g.duty_a - d_mean);
-        vb = g.vbus * (g.duty_b - d_mean);
-        vc = g.vbus * (g.duty_c - d_mean);
+        const float d_mean = (duty_a + duty_b + duty_c) / 3.0f;
+        va = g.vbus * (duty_a - d_mean);
+        vb = g.vbus * (duty_b - d_mean);
+        vc = g.vbus * (duty_c - d_mean);
         /* No legs to switch, so the shunts see the phase current at any
          * instant. */
         high_a = 0.0f;
@@ -229,6 +238,11 @@ void hal_pwm_set(float duty_a, float duty_b, float duty_c)
     g.duty_c = fminf(fmaxf(duty_c, 0.0f), 1.0f);
 }
 
+void hal_pwm_enable(bool on)
+{
+    g.pwm_enabled = on;
+}
+
 void hal_read_currents(float *ia, float *ib, float *ic)
 {
     /* With a sample point set, the ADC reports the latched value. */
@@ -307,6 +321,7 @@ void sim_reset(void)
     g.shunt_b = 0.0f;
     g.shunt_c = 0.0f;
     g.halls = hall_state_from_angle(0.0f);
+    g.pwm_enabled = true;
     g.time_us = 0u;
     g_substep = 0u;
     g_rotor_locked = false;
@@ -371,6 +386,11 @@ void sim_set_sample_point(sim_sample_point_t point)
     g_sampled[0] = 0.0f;
     g_sampled[1] = 0.0f;
     g_sampled[2] = 0.0f;
+}
+
+bool sim_pwm_enabled(void)
+{
+    return g.pwm_enabled;
 }
 
 sim_state_t sim_get_state(void)
