@@ -40,6 +40,10 @@ add_library(bldc_sim STATIC sim/hal_sim.c)
 target_include_directories(bldc_sim PUBLIC sim)
 target_link_libraries(bldc_sim PUBLIC bldc_firmware m)
 
+# Capture model output as CSV for the figures in docs/images.
+add_executable(bldc_capture tools/capture.c)
+target_link_libraries(bldc_capture PRIVATE bldc_sim bldc_warnings)
+
 enable_testing()
 
 add_executable(bldc_tests
@@ -114,6 +118,11 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME tune_reports_the_gains
            COMMAND ${Python3_EXECUTABLE}
                    ${CMAKE_CURRENT_SOURCE_DIR}/tools/tune.py --check)
+  # The figures and their data have to match a fresh capture of the model.
+  add_test(NAME visuals_match_the_model
+           COMMAND ${Python3_EXECUTABLE}
+                   ${CMAKE_CURRENT_SOURCE_DIR}/tools/make_visuals.py --check
+                   --capture $<TARGET_FILE:bldc_capture>)
 else()
   message(WARNING "python3 not found, the params_header_in_sync test is not registered")
 endif()

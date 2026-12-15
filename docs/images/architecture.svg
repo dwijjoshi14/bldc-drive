@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="752" viewBox="0 0 1100 752" role="img" aria-label="bldc-drive v1.0.0-software: firmware, boundary, plant and tests">
+<title>bldc-drive v1.0.0-software: firmware, boundary, plant and tests</title>
+<desc>Software only. The target port is not written yet; docs/bringup.md lists what it must implement and how to check it.</desc>
+<style>
+text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #1f2933; }
+.title { font-size: 24px; font-weight: 700; }
+.subtitle { font-size: 13.5px; fill: #52606d; }
+.axis-label { font-size: 14px; font-weight: 600; }
+.tick { font-size: 12.5px; fill: #52606d; }
+.legend { font-size: 13px; }
+.note { font-size: 13px; }
+.footer { font-size: 12px; fill: #7b8794; }
+</style>
+<rect width="1100" height="752" fill="#ffffff"/>
+<text class="title" x="70" y="38">bldc-drive v1.0.0-software: firmware, boundary, plant and tests</text>
+<text class="subtitle" x="70" y="60">Software only. The target port is not written yet; docs/bringup.md lists what it must implement and how to check it.</text>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#52606d"/></marker>
+</defs>
+<rect x="60" y="78" width="980" height="240" rx="9" fill="#f0f6ff" stroke="#1f6feb" stroke-width="1.6"/>
+<text x="80" y="106" font-size="16" font-weight="700" fill="#0b3d91">firmware/: C11, includes hal.h and the C standard only</text>
+<rect x="80" y="122" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="92" y="142" font-size="12.5" font-weight="400">svm: vector to duties, dead time</text>
+<text x="362" y="142" font-size="11.5" text-anchor="end" fill="#627d98">day 2</text>
+<rect x="402" y="122" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="414" y="142" font-size="12.5" font-weight="400">shunt: three low side shunts</text>
+<text x="684" y="142" font-size="11.5" text-anchor="end" fill="#627d98">day 3</text>
+<rect x="724" y="122" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="736" y="142" font-size="12.5" font-weight="400">current loop: PI in rotor frame</text>
+<text x="1006" y="142" font-size="11.5" text-anchor="end" fill="#627d98">day 3</text>
+<rect x="80" y="182" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="92" y="202" font-size="12.5" font-weight="400">hall: six states to a sector angle</text>
+<text x="362" y="202" font-size="11.5" text-anchor="end" fill="#627d98">day 3</text>
+<rect x="402" y="182" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="414" y="202" font-size="12.5" font-weight="400">speed loop: PI at 2 kHz</text>
+<text x="684" y="202" font-size="11.5" text-anchor="end" fill="#627d98">day 4</text>
+<rect x="724" y="182" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="736" y="202" font-size="12.5" font-weight="400">position loop: P on the angle</text>
+<text x="1006" y="202" font-size="11.5" text-anchor="end" fill="#627d98">day 4</text>
+<rect x="80" y="242" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="92" y="262" font-size="12.5" font-weight="400">protection: five trips, one latch</text>
+<text x="362" y="262" font-size="11.5" text-anchor="end" fill="#627d98">day 5</text>
+<rect x="402" y="242" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
+<text x="414" y="262" font-size="12.5" font-weight="400">telemetry: record, ring, replay</text>
+<text x="684" y="262" font-size="11.5" text-anchor="end" fill="#627d98">day 6</text>
+<rect x="724" y="242" width="296" height="48" rx="8" fill="#ffffff" stroke="#1f6feb" stroke-width="1.6"/>
+<text x="736" y="262" font-size="12.5" font-weight="700">drive: one step, fault stop</text>
+<text x="1006" y="262" font-size="11.5" text-anchor="end" fill="#627d98">day 6</text>
+<line x1="550" y1="318" x2="550" y2="352" stroke="#52606d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="354" width="980" height="42" rx="9" fill="#fff7e6" stroke="#d97706" stroke-width="1.6"/>
+<text x="80" y="380" font-size="14"><tspan font-weight="700">hal.h</tspan>: the only hardware boundary. PWM, currents, shunts, halls, bus, angle, temperature, millis, output enable</text>
+<line x1="300" y1="396" x2="300" y2="430" stroke="#52606d" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="800" y1="396" x2="800" y2="430" stroke="#52606d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="432" width="480" height="140" rx="9" fill="#ecfdf5" stroke="#1b7f3b" stroke-width="1.6"/>
+<text x="80" y="459" font-size="15" font-weight="700" fill="#115e2f">sim/hal_sim.c: the plant model</text>
+<text x="80" y="484" font-size="13">0.1 us steps, switching legs, dead time, ADC latch</text>
+<text x="80" y="504" font-size="13">shunts, halls, NTC fixed at 25 C, free or held shaft</text>
+<text x="80" y="524" font-size="13">disabled output = all three low sides on (the brake)</text>
+<text x="80" y="544" font-size="13">implements hal.h; tests include hal_sim.h for controls</text>
+<rect x="560" y="432" width="480" height="140" rx="9" fill="#f8fafc" stroke="#9aa5b1" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="580" y="459" font-size="15" font-weight="700" fill="#52606d">target port: not written yet</text>
+<text x="580" y="484" font-size="13">STM32G431B timers, ADC, encoder, NTC, gate driver</text>
+<text x="580" y="504" font-size="13">must implement hal.h; no binary or board code in this repo</text>
+<text x="580" y="524" font-size="13">mapping, order and pass checks: docs/bringup.md</text>
+<text x="580" y="544" font-size="13">needs the board and the motor datasheet first</text>
+<line x1="300" y1="572" x2="300" y2="600" stroke="#52606d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="602" width="480" height="110" rx="9" fill="#f5f0ff" stroke="#6f42c1" stroke-width="1.6"/>
+<text x="80" y="629" font-size="15" font-weight="700" fill="#4c2a91">tests/: 44 ctest entries</text>
+<text x="80" y="654" font-size="13">41 unit tests on the simulator</text>
+<text x="80" y="674" font-size="13">header in sync, tune --check, visuals match the model</text>
+<rect x="560" y="602" width="480" height="110" rx="9" fill="#f5f7fa" stroke="#627d98" stroke-width="1.6"/>
+<text x="580" y="629" font-size="15" font-weight="700" fill="#334e68">tools/: data, figures, package</text>
+<text x="580" y="654" font-size="13">capture.c -&gt; docs/data -&gt; make_visuals.py -&gt; docs/images</text>
+<text x="580" y="674" font-size="13">package.sh -&gt; dist/bldc-drive-v1.0.0-software.tar.gz</text>
+<text class="footer" x="70" y="736">Software only, no hardware measured. Reproduce with python3 tools/make_visuals.py.</text>
+</svg>
