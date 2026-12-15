@@ -6,13 +6,38 @@ implements the same header over a plant model. The loop that the tests exercise 
 the laptop is the loop that will be flashed, which is why this repo can be
 complete before any part arrives.
 
-**Status: day 6 of 7. Software only. No board, no motor, no parts bought.**
+**Status: day 7 of 7, finished. Release `v1.0.0-software`. Software only. No board, no motor, no parts bought.**
+
+## Figures from the model
+
+These figures come from a fresh run of the firmware on the simulator. They are
+not bench traces. `bldc_capture` writes the three CSV files in `docs/data/`,
+`tools/make_visuals.py` draws the SVG files in `docs/images/`, and the
+`visuals_match_the_model` test fails if either set is stale.
+
+![Speed step and load step through the drive](docs/images/speed-step.svg)
+
+1000 rpm reference through the whole drive, then a 0.02 N m load step at 40 ms.
+One point per 20 kHz period. Data: `docs/data/speed_step.csv`.
+
+![Locked rotor: the overcurrent latch stops the outputs](docs/images/fault-trip.svg)
+
+Locked rotor with an 8 A current demand on a 6.0 A trip. The rows are the
+telemetry records replayed oldest first. The latch stops the outputs on period
+27, 1.35 ms, at a peak of 6.80 A. Data: `docs/data/fault_trip.csv`.
+
+![Fault stop at 1000 rpm: the brake is a second fault](docs/images/brake-stop.svg)
+
+A 25.0 V bus at 1000 rpm trips the overvoltage latch. In the model, outputs off
+means all three low sides on, so the turning shaft drives a brake current of
+7.17 A and the overcurrent latch makes the mask `0x03`. Data:
+`docs/data/brake_stop.csv`.
 
 ## Results, as measured
 
-From `./build/dev/bldc_tests` and `ctest --preset dev` on 2026-12-14, with
-gcc 13.3.0 on the host, not on the target. Method, date and commit: see
-[docs/results.md](docs/results.md).
+From `./build/dev/bldc_tests`, `ctest --preset dev` and `./build/dev/bldc_capture`
+on 2026-12-15, with gcc 13.3.0 on the host, not on the target. Method, date and
+commit: see [docs/results.md](docs/results.md).
 
 | What | Value | Where it comes from |
 | --- | --- | --- |
@@ -51,7 +76,10 @@ gcc 13.3.0 on the host, not on the target. Method, date and commit: see
 | Clear at 25.0 V, then at 19.5 V | refused, then allowed, and the drive is idle | `drive_holds_the_pwm_off_while_the_fault_is_present` |
 | Replay of that trip | 28 records, first fault record 27, bits 0x01, peak current 6798 mA | `drive_replay_reproduces_the_trip` |
 | Recorder ring, 6 records into 4 slots | 4 held, 2 dropped, oldest 20 rpm, newest 50 rpm | `drive_recorder_ring_keeps_the_newest` |
-| Test entries | 43 pass: 41 unit tests, the header check and the tuning check | `ctest --preset dev` |
+| Speed step with load, 1000 rpm then 0.02 N m at 40 ms | mean 998.31 rpm, worst 5.04 rpm from 60 to 80 ms, lowest 982.75 rpm, peak 4.54 A | `tools/capture.c` |
+| Brake stop, 25.0 V bus at 1000 rpm | trip on period 400, peak 7.17 A, speed 1003.72 to 288.47 rpm after 50 periods, latch 0x03 | `tools/capture.c` |
+| Test entries | 44 pass: 41 unit tests, the header check, the tuning check and the visual check | `ctest --preset dev` |
+| Visuals | 3 data files and 4 SVG figures match a fresh capture of the model | `visuals_match_the_model` |
 
 Day 2 showed that the sampling instant is not the main error term here. Day 3
 shows the closed loop: dead time costs 0.0271 A rms at 2 A when the loop cannot
@@ -87,45 +115,34 @@ sides on and shorts the phases. A shaft still turning at 1000 rpm then drives
 a brake does, and it is the first thing a bench run has to answer for: coast,
 brake resistor or ramp down is a decision for the board.
 
+Day 7 closes the release. [docs/bringup.md](docs/bringup.md) is the procedure for
+the first power on, one step at a time, with pass and stop conditions and a log
+to fill in on the bench. It is a procedure, not a result: no board has run it.
+The figures come from `tools/capture.c` and `tools/make_visuals.py`, and a test
+keeps them in step with the model. `bash tools/package.sh` builds the source
+package and tests it from a clean extraction. The tag is `v1.0.0-software`.
+
+## Bring-up and release
+
+[docs/bringup.md](docs/bringup.md) covers the datasheet pass, the `hal.h` target
+port, ten bench steps, a log to fill in, the gaps in the software and the model
+numbers to compare against.
+
+The release tag is `v1.0.0-software`. `bash tools/package.sh` builds
+`dist/bldc-drive-v1.0.0-software.tar.gz` from a git ref, writes `SHA256SUMS`,
+extracts the archive into a temporary directory and runs the dev tests there.
+The archive holds source, tests, tools, data and docs. It does not hold a
+firmware binary.
+
 ## Architecture
 
-```
-                        firmware/  (C11, includes hal.h and the C standard only)
-                        +--------------------------------------+
-                        | svm: vector to duties, dead time      |  day 2
-                        | shunt: three low side shunts          |  day 3
-                        | current loop, PI in the rotor frame   |  day 3
-                        | hall: six states to a sector angle    |  day 3
-                        | speed loop 2 kHz, PI on the q axis    |  day 4
-                        | position loop, P on the angle         |  day 4
-                        | protection                            |  day 5
-                        | telemetry: record, ring, replay        |  day 6
-                        | drive: one step, and the fault stop    |  day 6
-                        +------------------+-------------------+
-                                           | hal.h
-                    +----------------------+----------------------+
-                    |                                             |
-        +-----------v------------+                 +--------------v---------------+
-        | target port (day 7)     |                 | sim/hal_sim.c                 |
-        | STM32G431B timers, ADC  |                 | 0.1 us plant, switching legs, |
-        +-------------------------+                 | dead time, ADC latch, shunts, |
-                                                    | halls, held shaft speed       |
-                                                    +--------------+----------------+
-                                                                   |
-                                                        +----------v----------+
-                                                        | tests/test_plant.c  |
-                                                        | tests/test_svm.c    |
-                                                        | tests/test_sampling |
-                                                        | tests/test_loop.c   |
-                                                        | tests/test_shunt.c  |
-                                                        | tests/test_hall.c   |
-                                                        | tests/test_speed.c  |
-                                                        | tests/test_position |
-                                                        | tests/test_protect  |
-                                                        | tests/test_drive.c  |
-                                                        | one ctest per test  |
-                                                        +---------------------+
-```
+![Architecture of the firmware, hardware boundary, plant, tests and tools](docs/images/architecture.svg)
+
+`firmware/` holds nine C files, and includes `hal.h` and the C standard only.
+`hal.h` is the whole hardware boundary. `sim/hal_sim.c` implements it over a
+plant model for the tests. The target port that implements the same header on
+the board is not written yet. [docs/bringup.md](docs/bringup.md) lists what it
+must do and the checks that follow.
 
 ## How to run it
 
@@ -138,6 +155,9 @@ cmake --preset asan && cmake --build --preset asan -j && ctest --preset asan
 ./build/dev/bldc_tests                                     # all tests, with numbers
 ./build/dev/bldc_tests current_loop_tracks_a_step           # one test
 python3 tools/tune.py                                      # gains and margins
+python3 tools/make_visuals.py                              # docs/data and docs/images
+python3 tools/make_visuals.py --check                      # fail if a figure is stale
+bash tools/package.sh                                      # build and test the source package
 ```
 
 `params/motor.json` is the only place a motor number lives. `firmware/params.h` is
@@ -159,12 +179,29 @@ a first order lag at its design band and adds a zero order hold at the speed
 tick. The numbers are a prediction, not a measurement. `--check` fails when the
 bands are not separated or a margin leaves 45 to 90 degrees.
 
+`tools/capture.c` runs three scenarios of the real firmware on the simulator and
+writes CSV files to `docs/data/`. `tools/make_visuals.py` turns those files into
+the three charts and draws the architecture diagram. `--check` captures the
+model into a temporary directory and fails if a CSV file or a figure is stale.
+The firmware size numbers above were re-measured on 2026-12-15 at commit
+`f8b8455`, with the same 6732 bytes as day 6.
+
 ## Limits, stated on purpose
 
 - The plant is a model. A model that agrees with a test written from the same
   equations is a regression guard, not a validation.
-- No hardware was connected. There is no bring up log, and this file does not
-  claim a flash, a spin or a measurement on a bench.
+- No hardware was connected. `docs/bringup.md` is a procedure, not a bench log.
+  This file does not claim a flash, a spin or a measurement on a bench.
+- There is no target port and no firmware binary. `hal.h` has one implementation
+  here, `sim/hal_sim.c`. The bring-up document lists what a target port must do.
+- The figures are simulator output. `docs/data/*.csv` and `docs/images/*.svg`
+  come from `tools/capture.c` and `tools/make_visuals.py`; they are not scope
+  traces.
+- The package is source only. `tools/package.sh` builds a tarball from a git ref
+  and tests a clean extraction; it contains no compiled firmware image.
+- `drive.c` reads `hal_read_currents` directly and does not call `shunt.c` or
+  `hall.c`. Low side shunt reconstruction is a module with tests, not part of the
+  drive loop yet. The bring-up document says so.
 - Dead time is a voltage error per phase. There is no diode drop, no reverse
   recovery and no gate driver asymmetry in the model.
 - The switching model has no switching noise, no gate driver delay and no ADC
@@ -214,7 +251,14 @@ bands are not separated or a margin leaves 45 to 90 degrees.
   `params/motor.json` says which value is which.
 - One motor, one board, halls plus an encoder. No sensorless, no field weakening.
 
-## What I would add next
+## What comes next
 
-Day 7: a bring-up document, the results, the package and the tag
-`v1.0.0-software`.
+1. Get the motor datasheet and replace every `ASSUMED` value in
+   `params/motor.json`.
+2. Write the target port of `hal.h` for the board.
+3. Decide the fault stop: coast, brake or a controlled ramp down.
+4. Follow [docs/bringup.md](docs/bringup.md) and fill in its log.
+5. Add a shunt offset calibration, a serial link for the recorder and a
+   watchdog. Wire `shunt.c` and `hall.c` into the drive if the board needs them.
+
+Only then can this drive be called tested on hardware.

@@ -538,3 +538,56 @@ it.
   still gets one duty.
 - Protection compares the measured current with no filter. A real board needs
   one, and the 1 ms overcurrent hold is what stands in for it here.
+
+## 2026-12-15, commit f8b8455, day 7
+
+Commands:
+
+```
+cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
+cmake --preset asan && cmake --build --preset asan -j && ctest --preset asan
+python3 tools/make_visuals.py
+bash tools/package.sh
+bash tools/firmware_size.sh
+```
+
+Result: 44 of 44 entries pass, on the `dev` preset and on the `asan` preset.
+Forty-one are unit tests, one is the parameter header check, one is the tuning
+check, one is the visual check. Day 7 adds one test.
+
+| Check | Model output | Note |
+| --- | --- | --- |
+| Speed step with load, 1000 rpm then 0.02 N m at 40 ms | mean 998.31 rpm, worst 5.04 rpm over 400 periods from 60 ms, lowest 982.75 rpm after the load, peak 1019.18 rpm, peak phase current 4.54 A | capture run; the load arrives at period 800 |
+| Locked rotor, 8 A demand on a 6.0 A trip, replayed records | 60 records, first fault record 27 at 1.35 ms, bits 0x01, peak 6798 mA | 32 periods recorded after the trip |
+| Overvoltage trip at 1000 rpm | 0x02 on period 400 at 20.00 ms, speed 1003.72 rpm, peak brake current 7.17 A, latch 0x03, speed 288.47 rpm after 50 periods | capture run; the brake is the model choice |
+| Figures and data | 3 CSV files and 4 SVG figures match a fresh capture | `visuals_match_the_model` |
+| Package | extracts to `bldc-drive-v1.0.0-software/`, configures, builds and passes 44 of 44 dev tests | `tools/package.sh` check |
+| Package SHA-256 | in the GitHub release notes and in `dist/SHA256SUMS` | it cannot sit in the archive it hashes |
+| Firmware size | 9 files, 6732 bytes of `.text` of 32768, arm-none-eabi-gcc 13.3.1, cortex-m4, -O2 | same as day 6, re-run at this commit |
+| Test entries | 44 pass: 41 unit tests, header check, tuning check, visual check | `ctest --preset dev` |
+
+### The release package
+
+`bash tools/package.sh` builds `dist/bldc-drive-v1.0.0-software.tar.gz` from a
+git ref with `git archive` and `gzip -n`, so the files keep the commit date and
+the gzip stream has no timestamp. Two builds of the same ref give the same
+bytes. The script writes `dist/SHA256SUMS`, extracts the archive into a
+temporary directory, configures the `dev` preset, builds and runs the 44 tests.
+The archive has no firmware binary because there is no target port.
+
+The tag `v1.0.0-software` points to the last commit of this day. The GitHub
+release notes hold the SHA-256 of the package. The hash is not written in this
+file because this file is inside the archive it describes.
+
+### What day 7 shows, and what it does not
+
+- The four figures are model output. They show what the code does to the
+  simulator, not what a board would do. The CSV files can be generated again
+  with `tools/capture.c` and checked with `visuals_match_the_model`.
+- No hardware. No flash, no spin, no scope trace. `docs/bringup.md` is a
+  procedure with no bench result in it.
+- No target port and no binary. The package is a source release. The tag ends
+  in `software` on purpose.
+- Every motor value and protection threshold is still `ASSUMED`.
+- The package check runs the dev preset only. The CI jobs on the release commit
+  cover dev, asan and the firmware size check.

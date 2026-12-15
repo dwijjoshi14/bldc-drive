@@ -13,7 +13,46 @@ before the plant exists: that run is red on purpose, and
 | 4 | speed and position loops, `tools/tune.py` | done |
 | 5 | protection: overcurrent, overvoltage, undervoltage, overtemperature, stall | done |
 | 6 | drive loop and fault stop, telemetry, recorder, replay | done |
-| 7 | bring up document, results, package, tag `v1.0.0-software` | not started |
+| 7 | bring up document, results, package, tag `v1.0.0-software` | done |
+
+## Day 7, what this day does
+
+- `docs/bringup.md` is the procedure for the first power on. Step 0 replaces
+  every `ASSUMED` value from the datasheet. The target port table names the ten
+  `hal.h` calls. Ten bench steps each have a pass and a stop condition,
+  followed by a log to fill in, the known gaps and model numbers to compare
+  against.
+- `tools/capture.c` runs three scenarios of the real firmware on the simulator:
+  a 1000 rpm speed step with a 0.02 N m load at 40 ms, a locked rotor overcurrent
+  trip, and an overvoltage trip at 1000 rpm that shows the brake current. It
+  writes `docs/data/speed_step.csv`, `fault_trip.csv` and `brake_stop.csv`.
+- `tools/make_visuals.py` turns the CSV files into `docs/images/speed-step.svg`,
+  `fault-trip.svg` and `brake-stop.svg`, and draws the architecture diagram
+  `docs/images/architecture.svg`. Every figure says it is simulator output.
+- One new test, `visuals_match_the_model`, captures the model into a temporary
+  directory and fails if a CSV file or a figure is stale. The suite has 44
+  entries.
+- `tools/package.sh` builds `dist/bldc-drive-v1.0.0-software.tar.gz` from a git
+  ref with a fixed file order and `gzip -n`, writes `dist/SHA256SUMS`, extracts
+  the archive into a temporary directory and runs the dev tests there.
+- Release `v1.0.0-software` is tagged on the finished tree. The GitHub release
+  holds the notes and the source package.
+
+## Cut or assumed on day 7
+
+- No target port and no firmware binary. `hal.h` has one implementation, the
+  simulator. The bring-up document names the mapping and the checks; writing
+  the port needs the board.
+- The bring-up document has not been run. The log is blank on purpose.
+- Every motor value and all ten protection thresholds are still `ASSUMED`.
+- The figures are simulator output. They show the firmware on the model, not
+  the motor on the bench.
+- The package is source only. It contains no compiled firmware.
+- The tag ends in `software` on purpose. It is not a hardware release.
+- No serial link and no host tool send the telemetry. The recorder stays in RAM;
+  a bench run needs a way to read it.
+- `drive.c` does not call `shunt.c` or `hall.c`; it reads `hal_read_currents`
+  and `hal_read_angle` directly.
 
 ## Day 6, what this day does
 
