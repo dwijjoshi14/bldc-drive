@@ -204,7 +204,7 @@ def build_speed_step_svg(csv_path):
     x0, w, h = 92, 900, 230
     y1 = header_bottom + 26
     y2 = y1 + h + 84
-    height = y2 + h + 54
+    height = y2 + h + 78
 
     mapx, mapy = add_panel(
         parts, x0, y1, w, h, 0, 80, 0, 1100,
@@ -224,10 +224,10 @@ def build_speed_step_svg(csv_path):
         f'stroke="{ORANGE}" stroke-width="1.6" stroke-dasharray="6 5"/>'
     )
     parts.append(
-        f'<text class="note" x="{load_x + 8:.1f}" y="{y1 + 22}" '
+        f'<text class="note" x="{load_x + 8:.1f}" y="{y1 + 16}" '
         f'fill="{ORANGE}">load step, 0.02 N m</text>'
     )
-    add_legend(parts, x0 + 18, y1 + 24, [
+    add_legend(parts, x0 + w - 180, y1 + h - 46, [
         ("reference", GREY, True),
         ("model speed", BLUE, False),
     ])
@@ -255,7 +255,7 @@ def build_speed_step_svg(csv_path):
         f'y2="{y2 + h}" stroke="{ORANGE}" stroke-width="1.6" '
         f'stroke-dasharray="6 5"/>'
     )
-    add_legend(parts, x0 + 18, y2 + h - 44, [
+    add_legend(parts, x0 + w - 180, y2 + 42, [
         ("q axis demand", ORANGE, False),
         ("current limit", RED, True),
     ])
@@ -275,7 +275,7 @@ def build_fault_trip_svg(csv_path):
     x_end = (int(rows[-1]["period"]) + 1) * 0.05
     y1 = header_bottom + 26
     y2 = y1 + h + 84
-    height = y2 + h + 54
+    height = y2 + h + 78
 
     trip_row = next(r for r in rows if int(r["faults"]) != 0)
     trip_t = float(trip_row["time_ms"])
@@ -361,7 +361,7 @@ def build_brake_stop_svg(csv_path):
     x_end = 22.5
     y1 = header_bottom + 26
     y2 = y1 + h + 84
-    height = y2 + h + 54
+    height = y2 + h + 78
 
     trip_row = next(r for r in rows if int(r["pwm_on"]) == 0)
     trip_t = float(trip_row["time_ms"])
@@ -390,16 +390,16 @@ def build_brake_stop_svg(csv_path):
         f'stroke="{RED}" stroke-width="1.6" stroke-dasharray="6 5"/>'
     )
     parts.append(
-        f'<text class="note" x="{x0 + w - 8}" y="{y1 + 22}" '
+        f'<text class="note" x="{x0 + w - 8}" y="{y1 + 16}" '
         f'text-anchor="end" fill="#9b1c1c">outputs off: brake</text>'
     )
-    add_legend(parts, x0 + 18, y1 + 24, [
+    add_legend(parts, x0 + w - 180, y1 + h - 46, [
         ("model speed", BLUE, False),
         ("1000 rpm", GREY, True),
     ])
 
     mapx2, mapy2 = add_panel(
-        parts, x0, y2, w, h, 0, x_end, 0, 8,
+        parts, x0, y2, w, h, 0, x_end, 0, 9,
         xticks, list(range(0, 9)), "time (ms)", "peak phase current (A)",
     )
     trip_x2 = mapx2(trip_t)
@@ -413,8 +413,8 @@ def build_brake_stop_svg(csv_path):
         f'stroke="{RED}" stroke-width="1.8" stroke-dasharray="6 5"/>'
     )
     parts.append(
-        f'<text class="note" x="{x0 + w - 8}" y="{trip_y - 7:.1f}" '
-        f'text-anchor="end" fill="{RED}">6.0 A trip</text>'
+        f'<text class="note" x="{x0 + 8}" y="{trip_y - 7:.1f}" '
+        f'text-anchor="start" fill="{RED}">6.0 A trip</text>'
     )
     current_points = [
         (mapx2(float(r["time_ms"])), mapy2(float(r["peak_current_a"])))
