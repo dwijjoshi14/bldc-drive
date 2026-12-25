@@ -8,6 +8,22 @@ complete before any part arrives.
 
 **Status: day 7 of 7, finished. Release `v1.0.0-software`. Software only. No board, no motor, no parts bought.**
 
+## Live demo
+
+[![BLDC Drive live demo: the real firmware running in the browser](demo/screenshot.png)](https://dwijjoshi14.github.io/demos/bldc-drive/)
+
+**Run it in your browser:** https://dwijjoshi14.github.io/demos/bldc-drive/
+
+This page runs the real C11 firmware (`firmware/*.c`) over the simulator hardware layer (`sim/hal_sim.c`), compiled to WebAssembly with Zig. Set the target speed and load, watch the speed and phase current charts, switch dead time compensation, and press the overvoltage trip to see the latch stop the outputs.
+
+- **What is real:** the firmware source, current loop, space vector modulation, dead time compensation, protection and telemetry, compiled unchanged for the browser. Every readout comes from that build.
+- **What is simulated:** the motor and power stage in `sim/hal_sim.c`, using average voltage over each period. This is a software model, not a bench measurement.
+- **What the page leaves out:** the switching plant. The page steps the firmware 360 periods each frame with the average voltage plant and shows the last 21 ms.
+- **Local:** serve the `demo/` folder with any static server, for example `python3 -m http.server` inside `demo/`, and open `index.html`. The build script is `demo/build_wasm.sh`.
+- **Files:** `demo/index.html`, `demo/harness.c`, `demo/build_wasm.sh`, `demo/firmware.wasm`, `demo/screenshot.png`.
+
+Story page: https://dwijjoshi14.github.io/#/work/bldc-drive · Portfolio: https://dwijjoshi14.github.io/
+
 ## Figures from the model
 
 These figures come from a fresh run of the firmware on the simulator. They are
