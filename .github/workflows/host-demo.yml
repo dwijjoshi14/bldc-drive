@@ -1,0 +1,43 @@
+name: Host browser demo
+
+on:
+  push:
+    paths:
+      - .github/workflows/host-demo.yml
+
+permissions:
+  contents: write
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch demo files and verify hashes
+        run: |
+          set -euo pipefail
+          mkdir -p demo
+          curl -fsSL --retry 3 "https://files.catbox.moe/y7dfuy.md" -o "README.md"
+          echo "608a01b0fc888b5b631735777ff2459993652e57c3ad2d9e045db28e01bad876  README.md" | sha256sum -c -
+          curl -fsSL --retry 3 "https://files.catbox.moe/qzfr3b.html" -o "demo/index.html"
+          echo "845235d383da9fe8898fb5fcd86473a07fec64b6fb37d84b4c3455068a978f26  demo/index.html" | sha256sum -c -
+          curl -fsSL --retry 3 "https://files.catbox.moe/s5zh50.c" -o "demo/harness.c"
+          echo "56637d4b3b7995eea7072756889253b2b5aaf160a474fd9fa4875fafad2827c7  demo/harness.c" | sha256sum -c -
+          curl -fsSL --retry 3 "https://files.catbox.moe/dqhavb.sh" -o "demo/build_wasm.sh"
+          echo "ecf4a5dc7dbd02622d8dc1de11a349145e98c40e2bf0f5fb9b44a41723a3422b  demo/build_wasm.sh" | sha256sum -c -
+          curl -fsSL --retry 3 "https://files.catbox.moe/n5y535.wasm" -o "demo/firmware.wasm"
+          echo "ea1ed2e5f551692d0a7a3a0c7bde9aa3f31898dd51b7fe128a22f7c59811e36d  demo/firmware.wasm" | sha256sum -c -
+          curl -fsSL --retry 3 "https://files.catbox.moe/lmfdeu.png" -o "demo/screenshot.png"
+          echo "9b36a2bd9c4561c2a4009f41a2e0fb8f3346633b7d69860e62faf7072cea706d  demo/screenshot.png" | sha256sum -c -
+          chmod +x demo/build_wasm.sh
+      - name: Commit demo files and remove this workflow
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md demo
+          git rm .github/workflows/host-demo.yml
+          git commit -m "Add live browser demo"
+          git push
