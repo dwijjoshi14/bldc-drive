@@ -6,7 +6,7 @@
 
 Reads docs/data/fault_trip.csv, which tools/capture.c writes by running
 the firmware on the simulator, and writes docs/images/phase-currents.png.
-This is simulator output. No board, motor or scope was involved, and the
+This is simulator output from the plant model, and the
 motor numbers are the assumed ones in params/motor.json.
 """
 

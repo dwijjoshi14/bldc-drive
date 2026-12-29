@@ -11,7 +11,7 @@
  *
  * The viscous term b is not cancelled on purpose. It is small, it is an
  * assumed number, and cancelling it would put the integral time at J / b, which
- * is over a second here. Measured on day 4: a 0.02 N m load step left 17 rpm of
+ * is over a second here. Measured on stage 4: a 0.02 N m load step left 17 rpm of
  * error 100 ms later with the cancelling design, and the tail decayed with
  * J / b.
  *
@@ -25,7 +25,7 @@
  *
  * The speed comes from two angle reads, one tick apart. That difference is
  * exact in the model and noisy on a real encoder; a first order filter on the
- * speed is a day 7 item, not here.
+ * speed is a stage 7 item, not here.
  */
 #ifndef BLDC_SPEED_LOOP_H
 #define BLDC_SPEED_LOOP_H

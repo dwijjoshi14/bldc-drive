@@ -28,7 +28,7 @@ typedef struct {
 
 /* How the three legs are modelled. */
 typedef enum {
-    /* Average voltage per phase. No ripple. The day 1 model. */
+    /* Average voltage per phase. No ripple. The stage 1 model. */
     SIM_AVERAGE = 0,
     /* Each leg switches once per period, centre aligned, so the phase
      * voltages carry ripple. */

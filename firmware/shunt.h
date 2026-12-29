@@ -12,7 +12,7 @@
  * skipped. Two good legs are enough: the neutral floats, so the third current
  * is minus the sum of the other two.
  *
- * These functions are pure: no state, no hardware call.
+ * These functions are pure: no state, and hardware access only through the HAL.
  */
 #ifndef BLDC_SHUNT_H
 #define BLDC_SHUNT_H

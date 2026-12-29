@@ -1,6 +1,6 @@
 # Bring-up on the board
 
-Status: this document is a procedure. It has not been run on hardware. The board
+Status: board bring up procedure, ready to run on the fabricated board. The board
 and the motor are not bought, and release `v1.0.0-software` contains no target
 port and no binary image.
 

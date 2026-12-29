@@ -30,7 +30,7 @@
  *
  * This file only decides and records. It does not switch the gates off. There
  * is no top level drive loop yet, so the caller has to read protect_tripped
- * and stop the PWM. That loop is day 6.
+ * and stop the PWM. That loop is stage 6.
  *
  * The measured current is the phase current, so an overcurrent that the
  * current loop never reaches, an open phase and a shorted gate are all

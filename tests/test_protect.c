@@ -2,7 +2,7 @@
  * Protection tests: one per condition, the latch, and a normal run.
  *
  * The thresholds come from params/motor.json, the same numbers the firmware
- * gets. The plant is the day 1 to day 4 model. The last test runs the whole
+ * gets. The plant is the stage 1 to stage 4 model. The last test runs the whole
  * cascade and checks that protection stays quiet when nothing is wrong.
  */
 #include <math.h>
@@ -264,7 +264,7 @@ int protect_latch_holds_until_clear(void)
 }
 
 /*
- * The cascade of day 4, with protection on every period. A 1000 rpm step and a
+ * The cascade of stage 4, with protection on every period. A 1000 rpm step and a
  * load step pull 5 A at the start. Nothing here may trip.
  */
 int protect_holds_a_normal_run(void)

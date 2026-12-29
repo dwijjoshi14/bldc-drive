@@ -13,7 +13,7 @@
  * while the clamp is active. Without that the integrator keeps adding during a
  * long saturation and the current overshoots when the demand falls.
  *
- * Dead time compensation is the day 2 function, applied with the opposite sign:
+ * Dead time compensation is the stage 2 function, applied with the opposite sign:
  * the inverter loses south of a volt when the current is positive, so the loop
  * asks for that much more. The compensation is only right while the current
  * stays on one side of zero through the period.

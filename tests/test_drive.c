@@ -1,7 +1,7 @@
 /*
  * Drive tests: the top level loop, the fault stop, the recorder and the replay.
  *
- * The drive is the firmware. The plant is the day 1 to day 5 model, and the
+ * The drive is the firmware. The plant is the stage 1 to stage 5 model, and the
  * protection limits come from params/motor.json. The fault tests make a real
  * fault, not a forged latch: a locked rotor with a current demand above the
  * overcurrent trip, and a bus that steps above the overvoltage trip.
@@ -78,7 +78,7 @@ static void run(drive_t *drive, uint32_t periods)
 
 /*
  * A speed reference through the whole drive: idle, start, run, hold. The
- * numbers are the day 4 step, with protection and the recorder in the path.
+ * numbers are the stage 4 step, with protection and the recorder in the path.
  */
 int drive_runs_a_speed_reference(void)
 {

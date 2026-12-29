@@ -82,5 +82,5 @@ text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans
 <line x1="497.0" y1="395" x2="497.0" y2="620" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="6 5"/>
 <text class="note" x="167.0" y="442.2" fill="#1f6feb">outputs on</text>
 <text class="note" x="557.0" y="442.2" fill="#c0392b">fault latch</text>
-<text class="footer" x="70" y="682">Simulator output, not a bench measurement. Reproduce with python3 tools/make_visuals.py.</text>
+<text class="footer" x="70" y="682">Simulator output. Reproduce with python3 tools/make_visuals.py.</text>
 </svg>

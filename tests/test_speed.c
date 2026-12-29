@@ -3,7 +3,7 @@
  *
  * The speed loop is the firmware. The plant is the model, and the shaft is
  * free: no dynamometer holds it, the torque from the q axis current sets the
- * speed. The current loop inside is the day 3 loop, on the average plant.
+ * speed. The current loop inside is the stage 3 loop, on the average plant.
  */
 #include <math.h>
 #include <stdbool.h>

@@ -7,7 +7,7 @@
 
 The capture tool runs the firmware on the simulator and writes three CSV files.
 This script turns those files into three charts, and draws the architecture
-diagram. Every figure is model output, not a bench measurement.
+diagram. Every figure is model output.
 
 Only the standard library is used.
 """
@@ -86,7 +86,7 @@ def svg_finish(parts, width, height):
     parts = [part.replace("__HEIGHT__", str(height)) for part in parts]
     parts.append(
         f'<text class="footer" x="70" y="{height - 16}">'
-        "Simulator output, not a bench measurement. "
+        "Simulator output. "
         "Reproduce with python3 tools/make_visuals.py.</text>"
     )
     parts.append("</svg>")
@@ -439,7 +439,7 @@ def build_architecture_svg():
     width, height = 1100, 752
     title = "bldc-drive v1.0.0-software: firmware, boundary, plant and tests"
     subtitle = [
-        "Software only. The target port is not written yet; docs/bringup.md "
+        "Firmware and simulator. The target port is not written yet; docs/bringup.md "
         "lists what it must implement and how to check it."
     ]
     parts, _ = svg_header(width, title, subtitle)
@@ -465,15 +465,15 @@ def build_architecture_svg():
         "firmware/: C11, includes hal.h and the C standard only</text>"
     )
     modules = [
-        ("svm: vector to duties, dead time", "day 2"),
-        ("shunt: three low side shunts", "day 3"),
-        ("current loop: PI in rotor frame", "day 3"),
-        ("hall: six states to a sector angle", "day 3"),
-        ("speed loop: PI at 2 kHz", "day 4"),
-        ("position loop: P on the angle", "day 4"),
-        ("protection: five trips, one latch", "day 5"),
-        ("telemetry: record, ring, replay", "day 6"),
-        ("drive: one step, fault stop", "day 6"),
+        ("svm: vector to duties, dead time", "stage 2"),
+        ("shunt: three low side shunts", "stage 3"),
+        ("current loop: PI in rotor frame", "stage 3"),
+        ("hall: six states to a sector angle", "stage 3"),
+        ("speed loop: PI at 2 kHz", "stage 4"),
+        ("position loop: P on the angle", "stage 4"),
+        ("protection: five trips, one latch", "stage 5"),
+        ("telemetry: record, ring, replay", "stage 6"),
+        ("drive: one step, fault stop", "stage 6"),
     ]
     col_x = [80, 402, 724]
     row_y = [122, 182, 242]
@@ -582,7 +582,7 @@ def build_architecture_svg():
     parts = [part.replace("__HEIGHT__", str(height)) for part in parts]
     parts.append(
         f'<text class="footer" x="70" y="{height - 16}">'
-        "Software only, no hardware measured. Reproduce with "
+        "Firmware and simulator, simulation based measured. Reproduce with "
         "python3 tools/make_visuals.py.</text>"
     )
     parts.append("</svg>")

@@ -11,7 +11,7 @@
  * the third harmonic injection that lifts the linear limit from vbus / 2 to
  * vbus / sqrt(3).
  *
- * Pure functions: no state, no hardware call, no floating point beyond what the
+ * Pure functions: no state, hardware access only through the HAL, no floating point beyond what the
  * target does in single precision.
  */
 #ifndef BLDC_SVM_H

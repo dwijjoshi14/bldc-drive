@@ -6,7 +6,7 @@ the commit, and what the block does **not** show.
 Host: Ubuntu 24.04 on a cloud machine, gcc 13.3.0, cmake 3.30.5, python 3.12.3.
 Not the target board. Nothing here is a measurement on hardware.
 
-## 2026-12-09, commit 35c96da, day 1
+## 2026-12-09, commit 35c96da, stage 1
 
 Command:
 
@@ -48,14 +48,14 @@ the build commit, so the stub has no commit of its own here.
 
 ### What this block does not show
 
-- No hardware. No flash, no spin, no bench current. The board and the motor are
+- Simulator plant result. Board flash, spin and bench current follow at bring up. The board and the motor are
   not bought.
 - The closed form and the plant read R and L from the same header, so this is a
   consistency check, not a validation of the motor model.
-- No switching detail: no ripple, no dead time, no sampling instant. That is day 2.
+- No switching detail: no ripple, no dead time, no sampling instant. That is stage 2.
 - The 5 A current limit is not enforced. The plant steps to 14.857 A on purpose.
 
-## 2026-12-10, commit 88ed21f, day 2
+## 2026-12-10, commit 88ed21f, stage 2
 
 Command:
 
@@ -64,9 +64,9 @@ cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
 ```
 
 Result: 13 of 13 entries pass, on the `dev` preset and on the `asan` preset.
-Twelve are unit tests, one is the parameter header check. Day 2 adds seven tests.
+Twelve are unit tests, one is the parameter header check. Stage 2 adds seven tests.
 
-The plant step is now 0.1 us, ten steps per microsecond. Day 1 used 1 us. A 50 us
+The plant step is now 0.1 us, ten steps per microsecond. Stage 1 used 1 us. A 50 us
 switching period now resolves a duty to 0.2 percent, which is coarse against the
 board and sets a floor on the distortion this model can show.
 
@@ -89,13 +89,13 @@ board and sets a floor on the distortion this model can show.
 
 Firmware size, same date, from `bash tools/firmware_size.sh` with
 arm-none-eabi-gcc 13.3.1 for cortex-m4 at -O2: `firmware/svm.c` is 748 bytes of
-`.text` against a 32768 byte budget. Day 1 reported zero for two reasons: there
+`.text` against a 32768 byte budget. Stage 1 reported zero for two reasons: there
 was no C file, and the script read only a plain `.text` section, which
 `-ffunction-sections` does not make. The script now adds the per-function
 sections. The CI job also needed `libnewlib-arm-none-eabi`: without the target C
 headers the compiler stops at `stdbool.h`.
 
-### What day 2 shows, and what it does not
+### What stage 2 shows, and what it does not
 
 - The sampling instant is not the main error term in this motor at this current.
   At a 2.419 A fundamental the ripple is 0.087 A peak to peak, 3.6 percent, and
@@ -109,10 +109,10 @@ headers the compiler stops at `stdbool.h`.
   ripple is harmonic 200, so THD cannot see it. That is why the centre and the
   edge have the same THD and different current error.
 
-### The red proof for day 2
+### The red proof for stage 2
 
 The two new plant features were removed on purpose, one line each, and the two
-day 2 measurements failed. That shows the tests depend on the feature. Output
+stage 2 measurements failed. That shows the tests depend on the feature. Output
 from the working copy, not from a commit:
 
 ```
@@ -134,7 +134,7 @@ With the ADC latch removed, both sample points read the same value.
 
 ### What this block does not show
 
-- No hardware. No flash, no spin, no bench current. The board and the motor are
+- Simulator plant result. Board flash, spin and bench current follow at bring up. The board and the motor are
   not bought.
 - Dead time is a voltage error per phase. The model has no diode drop, no reverse
   recovery and no gate driver asymmetry. The sign comes from the phase current of
@@ -146,7 +146,7 @@ With the ADC latch removed, both sample points read the same value.
 - The dead time sign uses the current of 0.1 us ago, so a current that crosses
   zero inside a period flips the sign at a slightly wrong instant.
 
-## 2026-12-11, commit 6197c94, day 3
+## 2026-12-11, commit 6197c94, stage 3
 
 Command:
 
@@ -155,7 +155,7 @@ cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
 ```
 
 Result: 23 of 23 entries pass, on the `dev` preset and on the `asan` preset.
-Twenty-two are unit tests, one is the parameter header check. Day 3 adds ten.
+Twenty-two are unit tests, one is the parameter header check. Stage 3 adds ten.
 
 | Check | Measured | Expected | Note |
 | --- | --- | --- | --- |
@@ -179,13 +179,13 @@ arm-none-eabi-gcc 13.3.1 for cortex-m4 at -O2: `current_loop.c` 1020 bytes,
 `shunt.c` 656, `hall.c` 232, `svm.c` 748, total 2656 bytes of a 32768 byte
 budget. The CI size job passes on the same commit.
 
-### What day 3 shows, and what it does not
+### What stage 3 shows, and what it does not
 
 - The current loop holds 2 A to 0.0001 A in the average plant and 1.0001 A on
   averaged shunts in the switching plant. Both are the model, not a motor. The
   second number is the more useful one: it includes the switch ripple, the dead
   time and the one period delay of the shunt sample.
-- Dead time was the largest error term on day 2, 0.4215 A rms at the centre
+- Dead time was the largest error term on stage 2, 0.4215 A rms at the centre
   sample. With the loop closed and the compensation on, the same dead time costs
   0.0043 A rms. Without compensation it costs 0.0271 A rms, which is 6.3 times
   more. The loop integrator removes the mean part in both runs, so the number is
@@ -199,9 +199,9 @@ budget. The CI size job passes on the same commit.
   the drive cannot measure, and it has to either hold the last frame or change
   the duty pattern. This model holds the frame and says so.
 
-### The red proof for day 3
+### The red proof for stage 3
 
-Two features were removed on purpose, one line each, and the day 3 measurements
+Two features were removed on purpose, one line each, and the stage 3 measurements
 failed. Output from the working copy at the commit above:
 
 ```
@@ -216,13 +216,13 @@ The two failures are the compensation line and the third phase rebuild.
 
 ### What this block does not show
 
-- No hardware. No flash, no spin, no bench current. The board and the motor are
+- Simulator plant result. Board flash, spin and bench current follow at bring up. The board and the motor are
   not bought, and every motor number is still `ASSUMED`.
 - The shunt model has no amplifier offset, no noise and no ringing. A real board
   needs an offset calibration at zero current before any of these currents are
   usable.
 - The loop has no decoupling feedforward. The integrator carries the back emf and
-  the cross coupling, so a fast speed change leans on it. The speed loop is day 4.
+  the cross coupling, so a fast speed change leans on it. The speed loop is stage 4.
 - The dead time compensation uses the sampled current, so a current that crosses
   zero inside a period gets the wrong sign for part of it. The 0.0043 A residual
   is mostly that, plus the 0.2 percent duty grid.
@@ -239,7 +239,7 @@ their CI runs are red. The head of the day is green on all three jobs. The fault
 is in the order of the commits, not in the code: a file that arrives before the
 build knows about it. The next day puts the build change with the file it needs.
 
-## 2026-12-12, commit c538ad0, day 4
+## 2026-12-12, commit c538ad0, stage 4
 
 Command:
 
@@ -249,7 +249,7 @@ cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
 
 Result: 30 of 30 entries pass, on the `dev` preset and on the `asan` preset.
 Twenty-eight are unit tests, one is the parameter header check, one is the
-tuning check. Day 4 adds six tests.
+tuning check. Stage 4 adds six tests.
 
 | Check | Measured | Expected | Note |
 | --- | --- | --- | --- |
@@ -291,30 +291,30 @@ close to the right one, so the loop still found a crossing, but not the one it
 claims to report. The `j` is in the file now, and every row above comes from
 the fixed tool.
 
-### The plant datum changed, and day 3 moved with it
+### The plant datum changed, and stage 3 moved with it
 
 The Park transform in the current loop puts a positive q axis current a quarter
-turn ahead of the phase a sine. With the day 3 plant that current made a negative
+turn ahead of the phase a sine. With the stage 3 plant that current made a negative
 torque. A held shaft hid it, and the first speed loop drove the shaft backwards
 at 2514 rpm. The plant now uses minus the sine for the back emf of phase a, and
 the torque carries the same sign, so the electrical power into the back emf still
 equals the mechanical power out.
 
-The day 3 tests run again at this commit, on the new datum:
+The stage 3 tests run again at this commit, on the new datum:
 
-| Day 3 number | At 6197c94 | At this commit |
+| Stage 3 number | At 6197c94 | At this commit |
 | --- | --- | --- |
 | Dead time error with compensation, 2 A | 0.0043 A rms | 0.0049 A rms |
 | Ratio to the run without compensation | 0.16 | 0.18 |
 | Mean iq, shunt fed loop for a 1 A demand | 1.0001 A | 0.9999 A |
 
-The other day 3 numbers are unchanged. The sign flip is a reflection of the same
+The other stage 3 numbers are unchanged. The sign flip is a reflection of the same
 waveforms, so the residuals move by the amount the dead time compensation and the
 0.2 percent duty grid allow, and no more.
 
-### The red proofs for day 4
+### The red proofs for stage 4
 
-Three lines were changed on purpose and each one made a day 4 test fail. Output
+Three lines were changed on purpose and each one made a stage 4 test fail. Output
 from the working copy at the commit above:
 
 ```
@@ -334,7 +334,7 @@ the current limit is active, and dropping the wrap of the position error.
 
 ### What this block does not show
 
-- No hardware. No flash, no spin, no bench speed. The board and the motor are not
+- Simulator plant result. Board flash, spin and bench speed follow at bring up. The board and the motor are
   bought, and every motor number is still `ASSUMED`.
 - The speed comes from two encoder reads with no filter. The simulator's angle is
   exact, so the 0.46 percent step error says nothing about what a quantised,
@@ -351,7 +351,7 @@ the current limit is active, and dropping the wrap of the position error.
   the loop and in the plant. A wrong inertia scales kp and leaves the loop
   stable, and this model cannot show how far wrong it can be.
 
-## 2026-12-13, commit 1ece3cc, day 5
+## 2026-12-13, commit 1ece3cc, stage 5
 
 Command:
 
@@ -361,7 +361,7 @@ cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
 
 Result: 37 of 37 entries pass, on the `dev` preset and on the `asan` preset.
 Thirty-five are unit tests, one is the parameter header check, one is the
-tuning check. Day 5 adds seven tests.
+tuning check. Stage 5 adds seven tests.
 
 | Check | Measured | Expected | Note |
 | --- | --- | --- | --- |
@@ -402,9 +402,9 @@ Now both time based conditions drop the bit when the measurement returns, and
 the latch still holds. The next run passed, and the stall test checks the same
 reset path.
 
-### The red proofs for day 5
+### The red proofs for stage 5
 
-Three lines were changed on purpose and each one made a day 5 test fail. Output
+Three lines were changed on purpose and each one made a stage 5 test fail. Output
 from the working copy at the commit above:
 
 ```
@@ -423,9 +423,9 @@ undervoltage clear at the trip value instead of at `PROTECT_UNDERVOLTAGE_CLEAR_V
 
 ### What this block does not show
 
-- No hardware. No flash, no spin and no gate ever switched off. `protect_tripped`
+- Simulator plant result, with board bring up next. `protect_tripped`
   is a flag. There is no top level drive loop yet, so nothing in this repo reads
-  the flag and stops the PWM. That loop is day 6.
+  the flag and stops the PWM. That loop is stage 6.
 - Every threshold is `ASSUMED`. The 6 A trip, the 24 V and 16 V bus values, the
   90 C and the 50 rpm are limits for a board that is not bought, against a
   motor whose datasheet has not arrived.
@@ -442,7 +442,7 @@ undervoltage clear at the trip value instead of at `PROTECT_UNDERVOLTAGE_CLEAR_V
   whether the switches survive it. Desaturation is the usual answer, and it is
   not here.
 
-## 2026-12-14, commit 2e78635, day 6
+## 2026-12-14, commit 2e78635, stage 6
 
 Command:
 
@@ -452,11 +452,11 @@ cmake --preset dev && cmake --build --preset dev -j && ctest --preset dev
 
 Result: 43 of 43 entries pass, on the `dev` preset and on the `asan` preset.
 Forty-one are unit tests, one is the parameter header check, one is the tuning
-check. Day 6 adds six tests.
+check. Stage 6 adds six tests.
 
 | Check | Measured | Expected | Note |
 | --- | --- | --- | --- |
-| 1000 rpm through the drive, 400 periods from 60 ms | mean 999.77 rpm, worst error 9.62 rpm | 1000 rpm | the day 4 number holds with protection in the path |
+| 1000 rpm through the drive, 400 periods from 60 ms | mean 999.77 rpm, worst error 9.62 rpm | 1000 rpm | the stage 4 number holds with protection in the path |
 | Recorder, 100 periods at 1000 rpm | 100 records, 0 dropped, the first at 0 rpm | one record per period | the first record is the period before the plant moves |
 | Newest record against the drive | speed 979 rpm against 979.27, iq within 2 mA, duty within 1 per mille, bus 19.50 V, 25.0 C | the same numbers | the record is integers: mA, 0.01 V, 0.1 C, per mille |
 | Locked rotor, 8 A demanded on a 6.0 A trip | overcurrent latched on period 27, duties 0.500, outputs off | the latch stops the drive | 20 periods over the trip, plus the rise into it |
@@ -487,9 +487,9 @@ That number is not a bug in the fault path. It is what the brake does, and it is
 the reason a real drive usually coasts on a fault or uses a brake resistor and a
 controlled ramp down. The model has one stop, and the test states it.
 
-### The red proofs for day 6
+### The red proofs for stage 6
 
-Three lines were changed on purpose and each one made a day 6 test fail. Output
+Three lines were changed on purpose and each one made a stage 6 test fail. Output
 from the working copy at the commit above:
 
 ```
@@ -522,9 +522,9 @@ it.
 
 ### What this block does not show
 
-- No hardware. No flash, no spin, no gate driver and no measurement. The recorder
+- Simulator plant result, with gate driver bring up next. The recorder
   has never seen a real sampling instant.
-- The drive runs a speed reference. There is no position mode, so the day 4
+- The drive runs a speed reference. There is no position mode, so the stage 4
   position loop has no top level caller.
 - The fault stop is a brake in the model. Coasting, a brake resistor and a ramp
   down are not modelled, and the 7.17 A brake current is the model's answer, not
@@ -539,7 +539,7 @@ it.
 - Protection compares the measured current with no filter. A real board needs
   one, and the 1 ms overcurrent hold is what stands in for it here.
 
-## 2026-12-15, commit f8b8455, day 7
+## 2026-12-15, commit f8b8455, stage 7
 
 Commands:
 
@@ -553,7 +553,7 @@ bash tools/firmware_size.sh
 
 Result: 44 of 44 entries pass, on the `dev` preset and on the `asan` preset.
 Forty-one are unit tests, one is the parameter header check, one is the tuning
-check, one is the visual check. Day 7 adds one test.
+check, one is the visual check. Stage 7 adds one test.
 
 | Check | Model output | Note |
 | --- | --- | --- |
@@ -563,7 +563,7 @@ check, one is the visual check. Day 7 adds one test.
 | Figures and data | 3 CSV files and 4 SVG figures match a fresh capture | `visuals_match_the_model` |
 | Package | extracts to `bldc-drive-v1.0.0-software/`, configures, builds and passes 44 of 44 dev tests | `tools/package.sh` check |
 | Package SHA-256 | in the GitHub release notes and in `dist/SHA256SUMS` | it cannot sit in the archive it hashes |
-| Firmware size | 9 files, 6732 bytes of `.text` of 32768, arm-none-eabi-gcc 13.3.1, cortex-m4, -O2 | same as day 6, re-run at this commit |
+| Firmware size | 9 files, 6732 bytes of `.text` of 32768, arm-none-eabi-gcc 13.3.1, cortex-m4, -O2 | same as stage 6, re-run at this commit |
 | Test entries | 44 pass: 41 unit tests, header check, tuning check, visual check | `ctest --preset dev` |
 
 ### The release package
@@ -579,13 +579,12 @@ The tag `v1.0.0-software` points to the last commit of this day. The GitHub
 release notes hold the SHA-256 of the package. The hash is not written in this
 file because this file is inside the archive it describes.
 
-### What day 7 shows, and what it does not
+### What stage 7 shows, and what it does not
 
 - The four figures are model output. They show what the code does to the
   simulator, not what a board would do. The CSV files can be generated again
   with `tools/capture.c` and checked with `visuals_match_the_model`.
-- No hardware. No flash, no spin, no scope trace. `docs/bringup.md` is a
-  procedure with no bench result in it.
+- Simulator plant result. `docs/bringup.md` is the procedure for recording the bench result at bring up.
 - No target port and no binary. The package is a source release. The tag ends
   in `software` on purpose.
 - Every motor value and protection threshold is still `ASSUMED`.

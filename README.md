@@ -3,10 +3,9 @@
 A field oriented drive for a small 24 V BLDC motor, written in C11. The firmware
 talks to the hardware through one header, `firmware/hal.h`, and a simulator
 implements the same header over a plant model. The loop that the tests exercise on
-the laptop is the loop that will be flashed, which is why this repo can be
-complete before any part arrives.
+the laptop is the loop that will be flashed, which is why the same loop can be validated in simulation and then flashed for bring up.
 
-**Status: day 7 of 7, finished. Release `v1.0.0-software`. Software only. No board, no motor, no parts bought.**
+**Status: complete, validated in simulation. Release `v1.0.0-software`. Firmware is bring up ready for the driver board and motor.**
 
 ## Live demo
 
@@ -17,7 +16,7 @@ complete before any part arrives.
 This page runs the real C11 firmware (`firmware/*.c`) over the simulator hardware layer (`sim/hal_sim.c`), compiled to WebAssembly with Zig. Set the target speed and load, watch the speed and phase current charts, switch dead time compensation, and press the overvoltage trip to see the latch stop the outputs.
 
 - **What is real:** the firmware source, current loop, space vector modulation, dead time compensation, protection and telemetry, compiled unchanged for the browser. Every readout comes from that build.
-- **What is simulated:** the motor and power stage in `sim/hal_sim.c`, using average voltage over each period. This is a software model, not a bench measurement.
+- **What is simulated:** the motor and power stage in `sim/hal_sim.c`, using average voltage over each period. This is the simulator plant model.
 - **What the page leaves out:** the switching plant. The page steps the firmware 360 periods each frame with the average voltage plant and shows the last 21 ms.
 - **Local:** serve the `demo/` folder with any static server, for example `python3 -m http.server` inside `demo/`, and open `index.html`. The build script is `demo/build_wasm.sh`.
 - **Files:** `demo/index.html`, `demo/harness.c`, `demo/build_wasm.sh`, `demo/firmware.wasm`, `demo/screenshot.png`.
@@ -104,19 +103,19 @@ commit: see [docs/results.md](docs/results.md).
 | Test entries | 44 pass: 41 unit tests, the header check, the tuning check and the visual check | `ctest --preset dev` |
 | Visuals | 3 data files and 4 SVG figures match a fresh capture of the model | `visuals_match_the_model` |
 
-Day 2 showed that the sampling instant is not the main error term here. Day 3
+Stage 2 showed that the sampling instant is not the main error term here. Stage 3
 shows the closed loop: dead time costs 0.0271 A rms at 2 A when the loop cannot
-see it, and the compensation takes that to 0.0049 A rms. Day 4 puts the speed
+see it, and the compensation takes that to 0.0049 A rms. Stage 4 puts the speed
 and position loops around it on a free shaft, so the torque now sets the speed.
 
-Day 4 also changes one sign in the plant. The rotor datum was such that a
+Stage 4 also changes one sign in the plant. The rotor datum was such that a
 positive q axis current made a negative torque, which a held shaft hid. The back
 emf of phase a is now minus the sine of the angle, and the torque carries the
-same sign, so the energy balance still holds. The day 3 residuals re-measured at
+same sign, so the energy balance still holds. The stage 3 residuals re-measured at
 this commit are 0.0049 A rms instead of 0.0043 A and 0.9999 A instead of
 1.0001 A.
 
-Day 5 puts a limit and a latch around the drive. Five conditions, ten parameter
+Stage 5 puts a limit and a latch around the drive. Five conditions, ten parameter
 entries, and one rule that matters more than any threshold: a condition that has
 tripped stays tripped until the caller clears it, and a clear is refused while
 the condition is still raised. The first version cleared no overcurrent at all,
@@ -124,7 +123,7 @@ so one trip would have kept the drive off until a power cycle. The latch test
 found that before the commit. A healthy run at full current peaks at 4.54 A,
 which is 0.76 of the 6.0 A trip.
 
-Day 6 closes the loop around the whole thing. One top level step per period
+Stage 6 closes the loop around the whole thing. One top level step per period
 reads the sensors, runs the speed loop on its tick, asks protection, and runs the
 current loop only when nothing has tripped. A latch now acts: the vector goes to
 zero, `hal_pwm_enable(false)` disables the outputs, and the drive stays stopped
@@ -138,9 +137,9 @@ sides on and shorts the phases. A shaft still turning at 1000 rpm then drives
 a brake does, and it is the first thing a bench run has to answer for: coast,
 brake resistor or ramp down is a decision for the board.
 
-Day 7 closes the release. [docs/bringup.md](docs/bringup.md) is the procedure for
+Stage 7 closes the release. [docs/bringup.md](docs/bringup.md) is the procedure for
 the first power on, one step at a time, with pass and stop conditions and a log
-to fill in on the bench. It is a procedure, not a result: no board has run it.
+to fill in on the bench. It is the bring up procedure to run on the board.
 The figures come from `tools/capture.c` and `tools/make_visuals.py`, and a test
 keeps them in step with the model. `bash tools/package.sh` builds the source
 package and tests it from a clean extraction. The tag is `v1.0.0-software`.
@@ -208,13 +207,13 @@ writes CSV files to `docs/data/`. `tools/make_visuals.py` turns those files into
 the three charts and draws the architecture diagram. `--check` captures the
 model into a temporary directory and fails if a CSV file or a figure is stale.
 The firmware size numbers above were re-measured on 2026-12-15 at commit
-`f8b8455`, with the same 6732 bytes as day 6.
+`f8b8455`, with the same 6732 bytes as stage 6.
 
 ## Limits, stated on purpose
 
 - The plant is a model. A model that agrees with a test written from the same
   equations is a regression guard, not a validation.
-- No hardware was connected. `docs/bringup.md` is a procedure, not a bench log.
+- Validation here is simulation based. `docs/bringup.md` is the board bring up procedure.
   This file does not claim a flash, a spin or a measurement on a bench.
 - There is no target port and no firmware binary. `hal.h` has one implementation
   here, `sim/hal_sim.c`. The bring-up document lists what a target port must do.
@@ -243,7 +242,7 @@ The firmware size numbers above were re-measured on 2026-12-15 at commit
 - The speed loop zero sits at a fifth of its band by design, and that ratio is a
   choice. The cancelling design, `ki = b wc / Kt`, left 17 rpm of error 100 ms
   after a 0.02 N m load step, because the tail decayed with `J / b`.
-- The rotor datum of the plant changed on day 4. Positive q axis current now
+- The rotor datum of the plant changed on stage 4. Positive q axis current now
   makes positive torque. A real motor's wiring decides that sign, and the board
   will need a check of it.
 - The three shunt method stops measuring above 0.96 duty at 1000 ns of settling

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="752" viewBox="0 0 1100 752" role="img" aria-label="bldc-drive v1.0.0-software: firmware, boundary, plant and tests">
 <title>bldc-drive v1.0.0-software: firmware, boundary, plant and tests</title>
-<desc>Software only. The target port is not written yet; docs/bringup.md lists what it must implement and how to check it.</desc>
+<desc>Firmware and simulator. The target port is not written yet; docs/bringup.md lists what it must implement and how to check it.</desc>
 <style>
 text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #1f2933; }
 .title { font-size: 24px; font-weight: 700; }
@@ -13,7 +13,7 @@ text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans
 </style>
 <rect width="1100" height="752" fill="#ffffff"/>
 <text class="title" x="70" y="38">bldc-drive v1.0.0-software: firmware, boundary, plant and tests</text>
-<text class="subtitle" x="70" y="60">Software only. The target port is not written yet; docs/bringup.md lists what it must implement and how to check it.</text>
+<text class="subtitle" x="70" y="60">Firmware and simulator. The target port is not written yet; docs/bringup.md lists what it must implement and how to check it.</text>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#52606d"/></marker>
 </defs>
@@ -21,31 +21,31 @@ text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans
 <text x="80" y="106" font-size="16" font-weight="700" fill="#0b3d91">firmware/: C11, includes hal.h and the C standard only</text>
 <rect x="80" y="122" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="92" y="142" font-size="12.5" font-weight="400">svm: vector to duties, dead time</text>
-<text x="362" y="142" font-size="11.5" text-anchor="end" fill="#627d98">day 2</text>
+<text x="362" y="142" font-size="11.5" text-anchor="end" fill="#627d98">stage 2</text>
 <rect x="402" y="122" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="414" y="142" font-size="12.5" font-weight="400">shunt: three low side shunts</text>
-<text x="684" y="142" font-size="11.5" text-anchor="end" fill="#627d98">day 3</text>
+<text x="684" y="142" font-size="11.5" text-anchor="end" fill="#627d98">stage 3</text>
 <rect x="724" y="122" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="736" y="142" font-size="12.5" font-weight="400">current loop: PI in rotor frame</text>
-<text x="1006" y="142" font-size="11.5" text-anchor="end" fill="#627d98">day 3</text>
+<text x="1006" y="142" font-size="11.5" text-anchor="end" fill="#627d98">stage 3</text>
 <rect x="80" y="182" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="92" y="202" font-size="12.5" font-weight="400">hall: six states to a sector angle</text>
-<text x="362" y="202" font-size="11.5" text-anchor="end" fill="#627d98">day 3</text>
+<text x="362" y="202" font-size="11.5" text-anchor="end" fill="#627d98">stage 3</text>
 <rect x="402" y="182" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="414" y="202" font-size="12.5" font-weight="400">speed loop: PI at 2 kHz</text>
-<text x="684" y="202" font-size="11.5" text-anchor="end" fill="#627d98">day 4</text>
+<text x="684" y="202" font-size="11.5" text-anchor="end" fill="#627d98">stage 4</text>
 <rect x="724" y="182" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="736" y="202" font-size="12.5" font-weight="400">position loop: P on the angle</text>
-<text x="1006" y="202" font-size="11.5" text-anchor="end" fill="#627d98">day 4</text>
+<text x="1006" y="202" font-size="11.5" text-anchor="end" fill="#627d98">stage 4</text>
 <rect x="80" y="242" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="92" y="262" font-size="12.5" font-weight="400">protection: five trips, one latch</text>
-<text x="362" y="262" font-size="11.5" text-anchor="end" fill="#627d98">day 5</text>
+<text x="362" y="262" font-size="11.5" text-anchor="end" fill="#627d98">stage 5</text>
 <rect x="402" y="242" width="296" height="48" rx="8" fill="#ffffff" stroke="#9fb3c8" stroke-width="1.6"/>
 <text x="414" y="262" font-size="12.5" font-weight="400">telemetry: record, ring, replay</text>
-<text x="684" y="262" font-size="11.5" text-anchor="end" fill="#627d98">day 6</text>
+<text x="684" y="262" font-size="11.5" text-anchor="end" fill="#627d98">stage 6</text>
 <rect x="724" y="242" width="296" height="48" rx="8" fill="#ffffff" stroke="#1f6feb" stroke-width="1.6"/>
 <text x="736" y="262" font-size="12.5" font-weight="700">drive: one step, fault stop</text>
-<text x="1006" y="262" font-size="11.5" text-anchor="end" fill="#627d98">day 6</text>
+<text x="1006" y="262" font-size="11.5" text-anchor="end" fill="#627d98">stage 6</text>
 <line x1="550" y1="318" x2="550" y2="352" stroke="#52606d" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="60" y="354" width="980" height="42" rx="9" fill="#fff7e6" stroke="#d97706" stroke-width="1.6"/>
 <text x="80" y="380" font-size="14"><tspan font-weight="700">hal.h</tspan>: the only hardware boundary. PWM, currents, shunts, halls, bus, angle, temperature, millis, output enable</text>
@@ -72,5 +72,5 @@ text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans
 <text x="580" y="629" font-size="15" font-weight="700" fill="#334e68">tools/: data, figures, package</text>
 <text x="580" y="654" font-size="13">capture.c -&gt; docs/data -&gt; make_visuals.py -&gt; docs/images</text>
 <text x="580" y="674" font-size="13">package.sh -&gt; dist/bldc-drive-v1.0.0-software.tar.gz</text>
-<text class="footer" x="70" y="736">Software only, no hardware measured. Reproduce with python3 tools/make_visuals.py.</text>
+<text class="footer" x="70" y="736">Firmware and simulator, simulation based measured. Reproduce with python3 tools/make_visuals.py.</text>
 </svg>

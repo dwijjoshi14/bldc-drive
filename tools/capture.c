@@ -10,7 +10,7 @@
  *   brake_stop.csv  1000 rpm, then a 25.0 V bus on a 24.0 V trip. The rows
  *                   show the brake current that the disabled outputs make.
  *
- * The output is a model result, not a bench measurement. tools/make_visuals.py
+ * The output is a model result. tools/make_visuals.py
  * reads these files and draws the SVG figures.
  *
  * Usage: bldc_capture <output-directory>

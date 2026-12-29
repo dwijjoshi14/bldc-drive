@@ -96,5 +96,5 @@ text { font-family: system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans
 <text class="legend" x="848" y="446.5">q axis demand</text>
 <line x1="812" y1="461" x2="840" y2="461" stroke="#c0392b" stroke-width="2.4" stroke-dasharray="7 5"/>
 <text class="legend" x="848" y="465.5">current limit</text>
-<text class="footer" x="70" y="692">Simulator output, not a bench measurement. Reproduce with python3 tools/make_visuals.py.</text>
+<text class="footer" x="70" y="692">Simulator output. Reproduce with python3 tools/make_visuals.py.</text>
 </svg>

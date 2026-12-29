@@ -1,16 +1,16 @@
 /*
  * The simulator implements hal.h over a plant model.
  *
- * Day 1: the switching stage was an average voltage source.
- * Day 2: each leg can switch inside the period, the gate driver has dead time,
+ * Stage 1: the switching stage was an average voltage source.
+ * Stage 2: each leg can switch inside the period, the gate driver has dead time,
  * and the ADC latches the phase currents at a chosen instant.
- * Day 3: the low side shunts are latched at the start of the period, the halls
+ * Stage 3: the low side shunts are latched at the start of the period, the halls
  * follow the plant angle, and the shaft can be held at a fixed speed.
- * Day 4: with no hold the shaft is free, so the torque from the q axis current
+ * Stage 4: with no hold the shaft is free, so the torque from the q axis current
  * sets the speed and the speed and position loops can close on it. The rotor
  * datum also changed: the back emf of phase a is minus the sine of the angle,
  * so a positive q axis current makes a positive torque.
- * Day 6: a disabled output holds all three legs low, so the phases are shorted
+ * Stage 6: a disabled output holds all three legs low, so the phases are shorted
  * through the low side and the back emf drives a brake current. That is one of
  * the two ways a real port can stop, and this model does the brake.
  *

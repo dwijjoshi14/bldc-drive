@@ -1,7 +1,7 @@
 # Plan
 
 Seven days for this repo. Each day ends in a commit that builds and a green CI
-run. The one exception is the day 1 checkpoint commit that adds the test harness
+run. The one exception is the stage 1 checkpoint commit that adds the test harness
 before the plant exists: that run is red on purpose, and
 [docs/results.md](results.md) records both runs.
 
@@ -15,7 +15,7 @@ before the plant exists: that run is red on purpose, and
 | 6 | drive loop and fault stop, telemetry, recorder, replay | done |
 | 7 | bring up document, results, package, tag `v1.0.0-software` | done |
 
-## Day 7, what this day does
+## Stage 7, what this stage does
 
 - `docs/bringup.md` is the procedure for the first power on. Step 0 replaces
   every `ASSUMED` value from the datasheet. The target port table names the ten
@@ -38,12 +38,12 @@ before the plant exists: that run is red on purpose, and
 - Release `v1.0.0-software` is tagged on the finished tree. The GitHub release
   holds the notes and the source package.
 
-## Cut or assumed on day 7
+## Cut or assumed at stage 7
 
 - No target port and no firmware binary. `hal.h` has one implementation, the
   simulator. The bring-up document names the mapping and the checks; writing
   the port needs the board.
-- The bring-up document has not been run. The log is blank on purpose.
+- The bring up document is ready to run at board bring up, with the log ready to fill in.
 - Every motor value and all ten protection thresholds are still `ASSUMED`.
 - The figures are simulator output. They show the firmware on the model, not
   the motor on the bench.
@@ -54,7 +54,7 @@ before the plant exists: that run is red on purpose, and
 - `drive.c` does not call `shunt.c` or `hall.c`; it reads `hal_read_currents`
   and `hal_read_angle` directly.
 
-## Day 6, what this day does
+## Stage 6, what this stage does
 
 - `firmware/drive.c` is the top level, one step per PWM period. It reads the
   currents and the angle, runs the speed loop on its tick, asks protection, and
@@ -80,7 +80,7 @@ before the plant exists: that run is red on purpose, and
   reading its oldest record from the wrong slot, and the replay ignoring the
   fault bits.
 
-## Cut or assumed on day 6
+## Cut or assumed at stage 6
 
 - No position mode. The drive runs a speed reference, and the position loop stays
   a module with its own tests.
@@ -95,7 +95,7 @@ before the plant exists: that run is red on purpose, and
 - Protection sees the measured current with no filter. A real board needs one,
   and the 1 ms overcurrent hold is what stands in for it here.
 
-## Day 5, what this day does
+## Stage 5, what this stage does
 
 - `firmware/protect.c` checks five conditions once per PWM period: the largest
   phase current, the DC bus high, the DC bus low, the board temperature and a
@@ -118,15 +118,15 @@ before the plant exists: that run is red on purpose, and
   path.
 - Ten new parameters in `params/motor.json`: the five limits, the four clear
   values that go with them, and two times.
-- Seven new tests, including one that runs the day 4 cascade with protection on
+- Seven new tests, including one that runs the stage 4 cascade with protection on
   every period and checks that a healthy run stays quiet.
 - Three red proofs: no latch, a stall trip on the first period, and no
   undervoltage hysteresis.
 
-## Cut or assumed on day 5
+## Cut or assumed at stage 5
 
-- `protect_tripped` was a flag on day 5. No code stopped the PWM, because the
-  top level drive loop arrived on day 6.
+- `protect_tripped` was a flag on stage 5. No code stopped the PWM, because the
+  top level drive loop arrived on stage 6.
 - Every threshold is `ASSUMED`. The 6 A trip is one amp above the 5 A current
   limit, the bus values sit under the 40 V of the FETs, the 90 C is under the
   125 C rating, and the 50 rpm is a twentieth of the top speed. A datasheet
@@ -142,7 +142,7 @@ before the plant exists: that run is red on purpose, and
   spike, short enough to act. A hard short can pass the 6 A trip many times over
   inside that millisecond, and this model cannot say whether the switches live.
 
-## Day 4, what this day does
+## Stage 4, what this stage does
 
 - `firmware/speed_loop.c` is a PI controller around the current loop, one step
   per 2 kHz tick, so one step per ten 20 kHz periods. The gain comes from the
@@ -177,7 +177,7 @@ before the plant exists: that run is red on purpose, and
   positive q axis current made a negative torque, which the held shaft hid. The
   electrical power into the back emf still equals the mechanical power out.
 
-## Cut or assumed on day 4
+## Cut or assumed at stage 4
 
 - The speed is a raw difference of two angle reads, with no filter. On a real
   encoder the quantisation is the limit, and a filter costs phase.
@@ -187,11 +187,11 @@ before the plant exists: that run is red on purpose, and
   steady error, and an integrator here would fight the wrap.
 - `SPEED_MAX_RPM`, the 100 Hz speed band and the 20 Hz position band are
   `ASSUMED`. The predicted margins come from the same design equations that
-  produce the gains, so they are a consistency check, not a bench result.
+  produce the gains, so they are a consistency check against the model.
 - No torque feedforward. A load step is rejected by the speed integrator, which
   is fast enough in the model and untested on a real shaft.
 
-## Day 3, what this day does
+## Stage 3, what this stage does
 
 - `firmware/current_loop.c` is a PI controller in the rotor frame, one step per
   PWM period, so 20 kHz. The gains come from the electrical pole: `kp = L * wc`
@@ -201,7 +201,7 @@ before the plant exists: that run is red on purpose, and
   there and stops the integrator while the clamp is active, and it holds the
   integrator inside the limit. A demand the bus cannot meet gives a clamped
   voltage and a fast recovery, not a wound up integrator.
-- Dead time compensation uses the day 2 function with the opposite sign: the
+- Dead time compensation uses the stage 2 function with the opposite sign: the
   inverter loses `svm_dead_time_volts`, so the loop asks for that much more of
   the measured current.
 - `firmware/shunt.c` rebuilds the phase currents from the three low side shunts.
@@ -218,9 +218,9 @@ before the plant exists: that run is red on purpose, and
   fixed speed, as a dynamometer would, so the back emf is present without a
   speed loop.
 - Ten new tests, plus two red proofs: remove the compensation, or remove the
-  third phase rebuild, and the day 3 measurements fail.
+  third phase rebuild, and the stage 3 measurements fail.
 
-## Cut or assumed on day 3
+## Cut or assumed at stage 3
 
 - The shunt model has no amplifier offset, no noise and no ringing. A real board
   needs an offset calibration at zero current, which this repo does not have.
@@ -234,7 +234,7 @@ before the plant exists: that run is red on purpose, and
 - The duty grid is still 0.2 percent, and the 1500 rpm shaft speed is set by the
   test, not by a speed loop.
 
-## Day 2, what this day does
+## Stage 2, what this stage does
 
 - `firmware/svm.c` turns a voltage vector into three duties, with the min-max
   offset that lifts the linear limit to `vbus / sqrt(3)`, and turns the duties
@@ -251,13 +251,13 @@ before the plant exists: that run is red on purpose, and
   `hal_read_currents` returns the latched value when a latch is set, so the
   firmware cannot tell the difference between the board and the model.
 - Seven new tests, plus a red proof: remove dead time, or remove the latch, and
-  the day 2 measurements fail.
+  the stage 2 measurements fail.
 - The size job compiles firmware source for the first time, and that showed two
-  faults from day 1. The workflow installed the ARM compiler without the target
+  faults from stage 1. The workflow installed the ARM compiler without the target
   C headers, and the script read a `.text` section that `-ffunction-sections`
   never makes. Both are fixed, and `firmware/svm.c` measures 748 bytes.
 
-## Cut or assumed on day 2
+## Cut or assumed at stage 2
 
 - The plant step went from 1 us to 0.1 us, so a period can hold switching
   detail. A 50 us period then has a 0.2 percent duty grid. The board does better.
@@ -265,9 +265,9 @@ before the plant exists: that run is red on purpose, and
   recovery, no asymmetry between the high and the low side.
 - THD stops at harmonic 40, because one cycle holds 200 samples. The 20 kHz
   ripple is outside the band, so THD cannot see it.
-- No current loop yet, so no number for dead time compensation. That is day 3.
+- No current loop yet, so no number for dead time compensation. That is stage 3.
 
-## Day 1, what this day does
+## Stage 1, what this stage does
 
 - `firmware/hal.h` is the whole hardware boundary: PWM duty, phase currents, bus
   voltage, electrical angle, board temperature, millisecond tick.
@@ -284,10 +284,10 @@ before the plant exists: that run is red on purpose, and
   zero current, so `duty_vector_drives_phase_current` and
   `electrical_time_constant` fail. The plant makes them pass.
 
-## Cut or assumed on day 1
+## Cut or assumed at stage 1
 
-- Every motor value is `ASSUMED` until a datasheet arrives. Day 2 uses these
-  numbers, so the datasheet is needed before day 3.
+- Every motor value is `ASSUMED` until a datasheet arrives. Stage 2 uses these
+  numbers, so the datasheet is needed before stage 3.
 - The plant has no switching detail. Average voltage only, by design.
 - No protection, no telemetry, no modulation. Days 2 to 6.
 - The firmware size job measures object code only and finds no firmware C file

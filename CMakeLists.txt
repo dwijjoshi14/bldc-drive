@@ -20,7 +20,7 @@ if(BLDC_WERROR)
   target_compile_options(bldc_warnings INTERFACE -Werror)
 endif()
 
-# The firmware proper: the modulator and the loops. No hardware calls.
+# The firmware proper: the modulator and the loops, behind the HAL.
 add_library(bldc_firmware STATIC
   firmware/svm.c
   firmware/shunt.c
