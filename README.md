@@ -42,6 +42,13 @@ Locked rotor with an 8 A current demand on a 6.0 A trip. The rows are the
 telemetry records replayed oldest first. The latch stops the outputs on period
 27, 1.35 ms, at a peak of 6.80 A. Data: `docs/data/fault_trip.csv`.
 
+![Locked rotor phase currents through the fault trip, simulator output](docs/images/phase-currents.png)
+
+The same capture as three phase currents, drawn by
+`tools/plot_phase_currents.py`. Phase A sits at zero in this locked rotor
+capture while B and C carry the current, then all three decay once the latch
+stops the PWM. Simulator output, not a scope trace.
+
 ![Fault stop at 1000 rpm: the brake is a second fault](docs/images/brake-stop.svg)
 
 A 25.0 V bus at 1000 rpm trips the overvoltage latch. In the model, outputs off
@@ -49,7 +56,7 @@ means all three low sides on, so the turning shaft drives a brake current of
 7.17 A and the overcurrent latch makes the mask `0x03`. Data:
 `docs/data/brake_stop.csv`.
 
-## Results, as measured
+## Results from the host tests and simulator
 
 From `./build/dev/bldc_tests`, `ctest --preset dev` and `./build/dev/bldc_capture`
 on 2026-12-15, with gcc 13.3.0 on the host, not on the target. Method, date and
@@ -173,6 +180,7 @@ cmake --preset asan && cmake --build --preset asan -j && ctest --preset asan
 python3 tools/tune.py                                      # gains and margins
 python3 tools/make_visuals.py                              # docs/data and docs/images
 python3 tools/make_visuals.py --check                      # fail if a figure is stale
+python3 tools/plot_phase_currents.py                       # phase currents, needs matplotlib
 bash tools/package.sh                                      # build and test the source package
 ```
 
