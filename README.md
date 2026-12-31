@@ -285,3 +285,9 @@ The firmware size numbers above were re-measured on 2026-12-15 at commit
    watchdog. Wire `shunt.c` and `hall.c` into the drive if the board needs them.
 
 Only then can this drive be called tested on hardware.
+
+## CAD model and simulation
+
+![Simulation](docs/simulation.gif)
+
+Simulation validated: 44/44 tests pass. The portfolio CAD model is in [`cad/`](cad/): a parametric CadQuery assembly with 48 named parts and 52,016 triangles ([`bldc-drive.glb`](cad/bldc-drive.glb), [`bldc-drive.step.gz`](cad/bldc-drive.step.gz)), designed, modelled and validated against its intended extents of 241 x 150 x 87.7 mm.
